@@ -20,6 +20,10 @@
     <!-- Cross-Origin-Opener-Policy 제거 - Firebase와 충돌 방지 -->
     
     <meta name="cache-buster" content="v3.5-20250126-csp-fix" />
+    <script src="auth-return.js"></script>
+    <script>
+      if (window.AuthReturn) AuthReturn.captureFromQuery();
+    </script>
     <script>
       // 강제 캐시 무효화 및 디버깅
       console.log('🚀 register.html v3.2 로드됨 (실제 이메일 인증 시스템)');
@@ -178,13 +182,14 @@
     }
 
     window.getPostSignupRedirect = function getPostSignupRedirect() {
+      if (window.AuthReturn) return AuthReturn.consume('more-reviews.html');
       var params = new URLSearchParams(window.location.search);
       var next = params.get('next') || '';
       if (!next) return 'more-reviews.html';
       try {
         next = decodeURIComponent(next);
       } catch (e) { /* keep raw */ }
-      if (/^[a-zA-Z0-9._/-]+\.html(\?[a-zA-Z0-9._=&%-]*)?$/.test(next)) {
+      if (next.indexOf('//') === -1 && /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.html(\?[a-zA-Z0-9._=&%-]*)?$/.test(next)) {
         return next;
       }
       return 'more-reviews.html';
@@ -477,7 +482,7 @@
         try {
           next = decodeURIComponent(next);
         } catch (e) { /* keep raw */ }
-        if (/^[a-zA-Z0-9._/-]+\.html(\?[a-zA-Z0-9._=&%-]*)?$/.test(next)) {
+        if (next.indexOf('//') === -1 && /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.html(\?[a-zA-Z0-9._=&%-]*)?$/.test(next)) {
           return next;
         }
         return 'more-reviews.html';
@@ -664,21 +669,13 @@
         const userDocBeforeUpsert = await getDoc(userRefBeforeUpsert);
         const isNewUserBeforeUpsert = !userDocBeforeUpsert.exists();
         
-        // 소셜 로그인 사용자의 경우 이름과 핸드폰번호 확인 (upsertUser 전에)
-        let needsProfile = false;
+        // 소셜 로그인은 이름만 있으면 바로 이용 (휴대폰 번호는 알림톡·구매 지원 때 받음)
         const socialMethod = options.loginMethod || providerData.providerId;
-        if (socialMethod === 'google' || socialMethod === 'google.com' || socialMethod === 'kakao') {
-          if (userDocBeforeUpsert.exists()) {
-            const existingData = userDocBeforeUpsert.data();
-            // 이름이나 핸드폰번호가 없으면 프로필 완성 페이지로 이동
-            if (!existingData.name || !existingData.phone) {
-              needsProfile = true;
-            }
-          } else {
-            // 새 사용자는 무조건 프로필 완성 필요
-            needsProfile = true;
-          }
-        }
+        const existingData = userDocBeforeUpsert.exists() ? (userDocBeforeUpsert.data() || {}) : {};
+        const resolvedName = String(existingData.name || userData.displayName || '').trim();
+        const isSocial = socialMethod === 'google' || socialMethod === 'google.com' || socialMethod === 'kakao';
+        const needsProfile = isSocial && !resolvedName;
+        const returnTarget = window.AuthReturn ? AuthReturn.peek() : '';
         
         // 프로필 완성이 필요한 경우에도 최소 정보는 Firestore에 저장 (관리자 대시보드 표시용)
         if (needsProfile) {
@@ -695,18 +692,17 @@
             localStorage.setItem('loggedInEmail', userData.email);
           }
           
-          const providerLabel = socialMethod === 'kakao' ? '카카오' : '구글';
-          alert(providerLabel + ' 로그인 회원가입이 완료되었습니다!\n\n추가 정보를 입력해주세요.');
-          window.location.href = 'complete-profile.html';
+          window.location.href = window.AuthReturn
+            ? AuthReturn.withNext('complete-profile.html', returnTarget)
+            : 'complete-profile.html';
           return;
         }
         
-        // 프로필이 이미 완성된 경우에만 upsertUser 호출
-        const upsertResult = await upsertUser(userData, {
+        const upsertResult = await upsertUser(userData, Object.assign({
           lastLogin: new Date(),
           providerId: additionalInfo.providerId || providerData.providerId || 'google',
           isNewUser: additionalInfo.isNewUser ?? options.isNewUser ?? isNewUserBeforeUpsert
-        });
+        }, isSocial ? { name: resolvedName, profileIncomplete: false } : {}));
         
         // 새 사용자인지 확인 (additionalInfo.isNewUser 또는 upsertResult.isNewUser 사용)
         const isNewUser = additionalInfo.isNewUser ?? upsertResult?.isNewUser ?? isNewUserBeforeUpsert;
@@ -718,12 +714,14 @@
           localStorage.setItem('loggedInEmail', userData.email);
         }
         
-        // 성공 메시지 및 리디렉션
-        if (isNewUser) {
-          const providerLabel = (options.loginMethod === 'kakao') ? '카카오' : '구글';
-          alert(providerLabel + ' 로그인 회원가입이 완료되었습니다!\n\n실제 고객 후기를 확인해보세요!');
-        } else {
-          alert('이미 가입된 계정입니다. 로그인되었습니다.');
+        // 의뢰 중 가입한 경우 알림창 없이 바로 돌아간다
+        if (!returnTarget) {
+          if (isNewUser) {
+            const providerLabel = (options.loginMethod === 'kakao') ? '카카오' : '구글';
+            alert(providerLabel + ' 로그인 회원가입이 완료되었습니다!\n\n실제 고객 후기를 확인해보세요!');
+          } else {
+            alert('이미 가입된 계정입니다. 로그인되었습니다.');
+          }
         }
         
         window.location.href = window.getPostSignupRedirect();
@@ -1415,6 +1413,10 @@
         const kakaoAuthCode = urlParams.get('code');
         if (kakaoAuthCode && typeof window.handleKakaoAuthCallback === 'function') {
           window.handleKakaoAuthCallback(kakaoAuthCode);
+        } else if (urlParams.get('auto') === 'kakao' && urlParams.has('v') &&
+                   typeof window.registerWithKakao === 'function') {
+          // 의뢰 화면의 「카카오로 계속」 — 캐시 버스터 재로드 후 바로 카카오로 이동
+          window.registerWithKakao();
         }
 
       // 일반 회원가입 폼 표시

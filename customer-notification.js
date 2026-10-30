@@ -157,7 +157,13 @@
     var ctaLabel;
     var siteTeaser;
 
-    if (guest) {
+    if (params.resultToken) {
+      headline = recipientName + '님, 요청하신 상품 확인이 끝났습니다.';
+      siteTeaser = '가격·옵션·판매처를 확인한 결과와 구매 의견을 준비했습니다.';
+      footerMessage = '아래 버튼을 누르면 로그인 없이 결과를 바로 보실 수 있습니다.';
+      checkUrl = EMAILJS_SITE_URL + '/result.html?t=' + encodeURIComponent(params.resultToken);
+      ctaLabel = '결과 바로 보기 →';
+    } else if (guest) {
       headline = recipientName + '님, 무료 체험 의뢰 검토가 완료되었습니다.';
       siteTeaser = '검토가 완료되었습니다. 가격·판매처·구매 판단이 담긴 리포트 전문은 회원가입 후 사이트에서 확인하실 수 있습니다.';
       footerMessage = '아래 버튼을 눌러 PriceHunter 사이트에서 안내에 따라 결과를 확인해 주세요.';
@@ -208,6 +214,7 @@
       productOption: data.optionName || data.productOption || '',
       isGuest: data.isGuest === true || data.source === 'guest_trial',
       source: data.source || '',
+      resultToken: data.resultToken || '',
       purchaseReport: data.purchaseReport || null,
       adminResponse: data.adminResponse || null
     }, overrides);

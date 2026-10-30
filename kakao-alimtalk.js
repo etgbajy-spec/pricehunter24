@@ -95,7 +95,7 @@ function buildRequestReceivedVariables(params) {
     '#{고객명}': params.userName || '고객',
     '#{의뢰번호}': reqNum,
     '#{옵션}': String(params.productOption || params.optionName || '단일옵션').slice(0, 100),
-    '#{예상시간}': '24~48시간'
+    '#{예상시간}': params.resultUrl ? '최대 24시간' : '24~48시간'
   };
 }
 
@@ -105,7 +105,9 @@ function buildRequestCompleteVariables(params) {
   const siteUrl = process.env.SITE_URL || 'https://pricehunt24.com';
   const guest = params.isGuest === true || params.source === 'guest_trial';
   let checkUrl = siteUrl + '/member-dashboard.html';
-  if (guest) {
+  if (params.resultUrl) {
+    checkUrl = params.resultUrl;
+  } else if (guest) {
     const qs = [];
     if (params.toEmail) qs.push('email=' + encodeURIComponent(String(params.toEmail).trim()));
     if (reqNum) qs.push('req=' + encodeURIComponent(reqNum));

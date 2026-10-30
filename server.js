@@ -1536,6 +1536,47 @@ app.post('/api/guest-request', paymentLimiter, validateInput, async (req, res) =
   }
 });
 
+// 회원 링크 의뢰 접수 (Firebase ID 토큰)
+const LinkRequest = require('./link-request-core');
+const ResultView = require('./result-view-core');
+
+app.post('/api/link-request', paymentLimiter, validateInput, async (req, res) => {
+  if (!adminInitialized) {
+    return res.status(503).json({ error: '서버가 준비되지 않았습니다. 잠시 후 다시 시도해주세요.' });
+  }
+  const user = await LinkRequest.verifyUserFromAuthHeader(admin.auth(), req.headers.authorization);
+  if (!user) return res.status(401).json({ error: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' });
+  try {
+    const result = await LinkRequest.createLinkRequest({
+      db: admin.firestore(),
+      serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+      notifyAdmin: adminNotifyEmail ? adminNotifyEmail.sendAdminNewRequestEmail : null,
+      notifyCustomer: notificationDispatch ? notificationDispatch.notifyCustomerRequestReceived : null
+    }, { user, body: req.body, clientIp: getClientIp(req) });
+    if (result.status === 201) {
+      writeAuditLog('link_request', user.uid, result.body.requestNumber, { ok: true });
+    }
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error('❌ 링크 의뢰 접수 실패:', error);
+    return res.status(500).json({ error: '의뢰 접수 중 오류가 발생했습니다.' });
+  }
+});
+
+// 결과 전용 링크 (로그인 없이 열람)
+app.get('/api/result', quickScanLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Robots-Tag', 'noindex');
+  if (!adminInitialized) return res.status(503).json({ error: '서버가 준비되지 않았습니다.' });
+  try {
+    const result = await ResultView.getPublicResult(admin.firestore(), String(req.query.t || ''));
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error('❌ 결과 조회 실패:', error);
+    return res.status(500).json({ error: '결과를 불러오지 못했습니다.' });
+  }
+});
+
 // 카카오 액세스 토큰을 Firebase 커스텀 토큰으로 교환
 app.post('/api/kakao-to-firebase-token', generateCSRFToken, verifyCSRF, validateInput, async (req, res) => {
   if (!adminInitialized) {

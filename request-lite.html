@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow" />
-  <meta name="description" content="PriceHunter — 링크와 옵션만 넣으면 24시간 이내 구매판단 리포트. 배송·옵션·판매처까지 검증합니다." />
+  <meta name="description" content="사려는 상품, 링크만 보내주세요. 가격·옵션·배송·판매처를 확인해 더 좋은 조건이 있는지, 지금 구매해도 괜찮은지 알려드립니다." />
   <link rel="canonical" href="https://pricehunt24.com/request-lite.html" />
-  <title>구매판단 리포트 의뢰 — PriceHunter</title>
+  <title>상품 링크 보내기 — PriceHunter</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -17,6 +17,7 @@
   <script src="url-safety.js"></script>
   <script src="request-url-prefill.js"></script>
   <script src="request-form-validate.js"></script>
+  <script src="auth-return.js"></script>
   <link rel="stylesheet" href="request-option-help.css" />
   <script src="request-option-help.js"></script>
   <script>
@@ -34,6 +35,29 @@
     })();
   </script>
   <script src="customer-notification.js"></script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
+    import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
+
+    const app = initializeApp({
+      apiKey: "AIzaSyDBZxKyMS7eeBTbPnbZkj0WWOZQHNldoL4",
+      authDomain: "pricehunter-99a1b.firebaseapp.com",
+      projectId: "pricehunter-99a1b",
+      storageBucket: "pricehunter-99a1b.firebasestorage.app",
+      messagingSenderId: "242265693919",
+      appId: "1:242265693919:web:74234d942b82a51541136a"
+    });
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    window.firebaseAuth = auth;
+    window.PhAuth = {
+      onChange: (cb) => onAuthStateChanged(auth, cb),
+      signInWithGoogle: () => signInWithPopup(auth, googleProvider)
+    };
+    window.dispatchEvent(new Event('ph-auth-ready'));
+  </script>
   <style>
     body {
       font-family: 'Noto Sans KR', sans-serif;
@@ -49,7 +73,7 @@
   <header class="w-full px-4 py-4">
     <div class="max-w-2xl mx-auto flex items-center justify-between">
       <a href="index.html" class="text-white font-bold text-lg hover:text-emerald-200 transition">← 프라이스헌터</a>
-      <a href="register.html" class="text-sm text-emerald-200 hover:text-white transition">회원가입</a>
+      <a id="header-account-link" href="member-dashboard.html" class="hidden text-sm text-emerald-200 hover:text-white transition">내 의뢰 보기</a>
     </div>
   </header>
 
@@ -57,128 +81,126 @@
     <div class="max-w-2xl mx-auto">
       <div id="form-card" class="bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-6 sm:p-8 md:p-10">
         <div class="text-center mb-6">
-          <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold mb-3">가입 없이 1회 무료</span>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">구매판단 리포트 의뢰</h1>
+          <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold mb-3">무료 · 카카오로 3초 시작</span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">사려는 상품, 링크만 보내주세요</h1>
           <p class="text-gray-600 text-sm sm:text-base leading-relaxed max-w-md mx-auto">
-            링크와 옵션을 보내주시면<br class="sm:hidden">
-            <strong>24시간 이내</strong> 배송·가격·판매처까지 확인한 리포트를 드립니다.
+            가격·옵션·배송·판매처를 확인해<br class="sm:hidden">
+            더 좋은 조건이 있는지, <strong>지금 구매해도 괜찮은지</strong> 알려드립니다.
           </p>
         </div>
 
-        <!-- 진행 단계 -->
-        <div id="flow-steps" class="flex items-center justify-center gap-2 sm:gap-3 mb-8 text-xs sm:text-sm">
-          <div class="flex items-center gap-1.5">
-            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-xs">1</span>
-            <span class="font-semibold text-gray-900">의뢰 입력</span>
-          </div>
-          <span class="text-gray-300">→</span>
-          <div class="flex items-center gap-1.5 opacity-50">
-            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-gray-200 text-gray-600 font-bold text-xs">2</span>
-            <span class="text-gray-600">24h 검증</span>
-          </div>
-          <span class="text-gray-300">→</span>
-          <div class="flex items-center gap-1.5 opacity-50">
-            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-gray-200 text-gray-600 font-bold text-xs">3</span>
-            <span class="text-gray-600">리포트 발송</span>
-          </div>
-        </div>
-
         <div id="extension-prefill-banner" class="hidden mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 leading-relaxed">
-          <strong>자동 입력됨</strong> — 확장 프로그램에서 상품 정보를 불러왔습니다. <strong>링크·옵션</strong>을 꼭 확인한 뒤 의뢰해 주세요.
+          <strong>자동 입력됨</strong> — 확장 프로그램에서 상품 정보를 불러왔습니다. <strong>링크·옵션</strong>을 꼭 확인해 주세요.
         </div>
 
-        <form id="guest-request-form" class="space-y-5">
+        <div id="resume-banner" class="hidden mb-5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900"></div>
+
+        <form id="link-request-form" class="space-y-5" novalidate>
           <div>
             <label for="productUrl" class="block text-sm font-semibold text-gray-800 mb-1.5">
-              쇼핑몰 상품 링크 <span class="text-red-500">*</span>
+              상품 링크 <span class="text-red-500">*</span>
             </label>
             <div class="flex items-center gap-2 rounded-xl border-2 border-gray-200 bg-gray-50 px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition">
               <span aria-hidden="true">🔗</span>
-              <input type="url" id="productUrl" name="url" required
-                placeholder="https://www.coupang.com/..."
+              <input type="url" id="productUrl" name="url" required autocomplete="off"
+                placeholder="쇼핑몰 상품 링크를 붙여넣어 주세요"
                 class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base py-1.5 min-w-0" />
             </div>
             <p class="text-xs text-gray-500 mt-1.5">쿠팡 · 네이버 · 11번가 · G마켓 · 해외몰 링크 가능</p>
           </div>
 
+          <div id="scan-preview" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+            <div id="scan-status" class="text-sm font-semibold text-emerald-900 mb-1"></div>
+            <div id="scan-detail" class="text-xs text-emerald-800 leading-relaxed"></div>
+          </div>
+
           <div>
             <label for="productName" class="block text-sm font-semibold text-gray-800 mb-1.5">
-              상품명 <span class="text-gray-400 font-normal">(선택)</span>
+              상품명 <span class="text-gray-400 font-normal">(자동 입력 · 틀리면 수정)</span>
             </label>
             <input type="text" id="productName" name="productName"
-              placeholder="예: 무선 블루투스 이어폰"
+              placeholder="링크를 넣으면 자동으로 채워져요"
               class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
-            <p class="text-xs text-gray-500 mt-1.5">확장 프로그램·링크에서 자동으로 채워집니다. 틀리면 수정해 주세요.</p>
           </div>
 
           <div>
             <div class="ph-option-label-row">
               <label for="productOption" class="text-sm font-semibold text-gray-800">
-                옵션 <span class="text-red-500">*</span>
+                꼭 맞아야 하는 옵션 <span class="text-red-500">*</span>
               </label>
               <div class="ph-option-help-wrap">
                 <button type="button" class="ph-option-help-btn" data-ph-option-help aria-label="옵션 입력 안내" aria-expanded="false">?</button>
                 <div class="ph-option-help-tip" role="tooltip">
-                  옵션이 이상하게 자동 입력되었나요?<br>
-                  상품 페이지에서 <strong>옵션을 선택하지 않았거나</strong>, 쇼핑몰 화면 구조 때문에 잘못 읽힐 수 있습니다.<br>
-                  선택하신 옵션(색상·사이즈·구성 등)을 <strong>직접 입력하거나 수정</strong>해 주세요.<br>
-                  옵션이 없으면 <strong>단일옵션</strong>이라고 적어 주세요.
+                  색상·용량·사이즈·구성처럼 <strong>꼭 같아야 하는 조건</strong>을 적어 주세요.<br>
+                  같은 조건의 상품만 비교합니다.<br>
+                  옵션이 없으면 <strong>단일옵션</strong>을 눌러 주세요.
                 </div>
               </div>
             </div>
-            <input type="text" id="productOption" name="option" required
-              placeholder="예: (1) 블랙 / 256GB  (2) 급속충전기 48V 5A"
-              class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
-            <p class="text-xs text-gray-500 mt-1.5">확장 프로그램·자동 입력 값이 이상하면 위 <strong>?</strong> 안내를 참고해 직접 수정해 주세요.</p>
+            <div class="flex gap-2">
+              <input type="text" id="productOption" name="option" required
+                placeholder="예: 블랙 / 256GB"
+                class="flex-1 min-w-0 rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
+              <button type="button" id="single-option-btn"
+                class="shrink-0 px-3 rounded-xl border-2 border-gray-200 text-sm font-semibold text-gray-600 hover:border-emerald-400 hover:text-emerald-700 transition">단일옵션</button>
+            </div>
             <div id="option-prefill-warning" class="hidden ph-option-help-note mt-2" role="status"></div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="productPrice" class="block text-sm font-semibold text-gray-800 mb-1.5">
-                현재 보신 가격 <span class="text-gray-400 font-normal">(선택)</span>
-              </label>
-              <input type="text" id="productPrice" name="price" inputmode="numeric"
-                placeholder="예: 1,290,000"
-                class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
-              <p class="text-xs text-gray-500 mt-1.5">화면에 보이는 가격을 적어주시면 비교에 도움이 됩니다.</p>
-            </div>
-            <div>
-              <label for="userEmail" class="block text-sm font-semibold text-gray-800 mb-1.5">
-                결과 받을 이메일 <span class="text-red-500">*</span>
-              </label>
-              <input type="email" id="userEmail" name="email" required
-                placeholder="example@email.com"
-                class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
-            </div>
+          <div>
+            <label for="productPrice" class="block text-sm font-semibold text-gray-800 mb-1.5">
+              지금 보고 있는 가격 <span class="text-gray-400 font-normal">(선택)</span>
+            </label>
+            <input type="text" id="productPrice" name="price" inputmode="numeric"
+              placeholder="예: 1,290,000"
+              class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm sm:text-base focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
           </div>
 
-          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-            <p class="text-xs font-bold text-slate-700 mb-3">검토 진행 단계</p>
-            <ol class="space-y-2 text-xs text-slate-600">
-              <li class="flex gap-2"><span class="text-emerald-600 font-bold">①</span> 의뢰 접수 — 즉시</li>
-              <li class="flex gap-2"><span class="text-emerald-600 font-bold">②</span> 가격·판매처·옵션 검증 — 24시간 이내</li>
-              <li class="flex gap-2"><span class="text-emerald-600 font-bold">③</span> 구매판단 리포트 발송 — 이메일</li>
-            </ol>
+          <div>
+            <label for="productNote" class="block text-sm font-semibold text-gray-800 mb-1.5">
+              더 알려주실 내용 <span class="text-gray-400 font-normal">(선택)</span>
+            </label>
+            <textarea id="productNote" name="note" rows="2" maxlength="500"
+              placeholder="예: 이번 주 안에 받아야 해요 / 할인이 오늘 끝나요"
+              class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition"></textarea>
           </div>
 
-          <label class="flex items-start gap-3 p-4 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer">
-            <input type="checkbox" id="privacyAgree" required class="mt-1 w-4 h-4 text-emerald-600 rounded" />
-            <span class="text-sm text-gray-700 leading-relaxed">
-              <span class="font-semibold text-gray-900">[필수]</span> 개인정보 수집·이용에 동의합니다.
-              입력하신 이메일과 링크는 의뢰 처리 및 결과 안내 목적으로만 사용됩니다.
-            </span>
-          </label>
+          <!-- 로그인한 고객 -->
+          <div id="submit-member" class="hidden space-y-3">
+            <p id="member-identity" class="text-sm text-gray-600 text-center"></p>
+            <button type="submit" id="submit-btn"
+              class="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-lg shadow-lg hover:from-emerald-600 hover:to-emerald-700 transition disabled:opacity-60 disabled:cursor-not-allowed">
+              상품 링크 보내기
+            </button>
+            <p class="text-center text-xs text-gray-500">무료 · 결과는 최대 24시간 안에 카카오톡·이메일로 알려드려요</p>
+          </div>
 
-          <button type="submit" id="submit-btn"
-            class="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-lg shadow-lg hover:from-emerald-600 hover:to-emerald-700 transition disabled:opacity-60 disabled:cursor-not-allowed">
-            구매판단 리포트 의뢰하기
-          </button>
+          <!-- 로그인 전 고객 -->
+          <div id="submit-guest" class="hidden rounded-2xl border border-gray-200 bg-gray-50 p-5 space-y-3">
+            <div class="text-center">
+              <p class="font-bold text-gray-900">결과를 어디로 보내드릴까요?</p>
+              <p class="text-xs text-gray-500 mt-1">가입하면 결과를 카카오톡·이메일로 받고, 지난 의뢰도 다시 볼 수 있어요.</p>
+            </div>
+            <button type="button" id="continue-kakao"
+              class="w-full py-3.5 rounded-xl bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] font-bold text-base transition flex items-center justify-center gap-2 disabled:opacity-60">
+              <span aria-hidden="true">💬</span> 카카오로 3초 만에 계속
+            </button>
+            <button type="button" id="continue-google"
+              class="w-full py-3.5 rounded-xl bg-white hover:bg-gray-100 border border-gray-300 text-gray-800 font-bold text-base transition flex items-center justify-center gap-2 disabled:opacity-60">
+              <span aria-hidden="true" class="font-extrabold text-blue-600">G</span> Google로 계속
+            </button>
+            <p class="text-center text-xs text-gray-500">
+              <a id="continue-email-signup" href="register.html" class="underline hover:text-gray-700">이메일로 가입</a>
+              <span class="mx-1">·</span>
+              <a id="continue-email-login" href="login.html" class="underline hover:text-gray-700">이메일로 로그인</a>
+            </p>
+            <p class="text-center text-[11px] text-gray-400 leading-relaxed">
+              계속하면 <a href="terms.html" target="_blank" class="underline">이용약관</a>과
+              <a href="privacy.html" target="_blank" class="underline">개인정보 처리방침</a>에 동의하는 것으로 봅니다.
+            </p>
+          </div>
 
-          <p class="text-center text-xs text-gray-500">
-            무료 체험은 이메일당 1회 · 리포트는 <strong>24시간 이내</strong> 발송<br class="sm:hidden">
-            <a href="register.html" class="text-emerald-600 hover:underline font-medium">회원가입</a>하면 추가 의뢰·내역 확인 가능
-          </p>
+          <div id="auth-loading" class="text-center text-sm text-gray-400 py-2">로그인 상태 확인 중…</div>
         </form>
       </div>
 
@@ -189,21 +211,19 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 class="text-2xl font-extrabold text-gray-900 mb-2">의뢰 접수 완료</h2>
+        <h2 class="text-2xl font-extrabold text-gray-900 mb-2">확인을 시작했어요</h2>
         <p class="text-gray-600 mb-6 leading-relaxed">
-          <strong>24시간 이내</strong> 구매판단 리포트를 아래 이메일로 보내드립니다.<br>
-          배송·옵션·판매처까지 포함된 검증 결과입니다.
+          같은 모델·옵션으로 가격·배송·판매처를 확인한 뒤<br>
+          <strong>최대 24시간 안에</strong> 결과를 알려드립니다.
         </p>
-        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 mb-4">
-          <div class="text-xs text-emerald-700 mb-1">결과 수신 이메일</div>
-          <div id="success-email" class="text-lg font-bold text-emerald-800 break-all"></div>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 mb-4 text-left text-sm text-emerald-900 space-y-1">
+          <div>결과 받을 곳: <strong id="success-email" class="break-all"></strong></div>
+          <div>의뢰 번호: <span id="success-req-num" class="font-mono font-semibold"></span></div>
         </div>
-        <div class="text-sm text-gray-500 mb-6">
-          의뢰 번호: <span id="success-req-num" class="font-mono font-semibold text-gray-700"></span>
-        </div>
+        <p class="text-xs text-gray-500 mb-6">할인 종료 시간이나 꼭 지켜야 할 조건이 생기면 내 의뢰에서 알려주세요.</p>
         <div class="flex flex-col sm:flex-row gap-3 justify-center">
-          <a href="index.html" class="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition">홈으로</a>
-          <a id="success-register-link" href="register.html?next=request-v2.html&amp;reason=guest_trial" class="px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition">회원가입 후 추가 의뢰</a>
+          <a id="success-result-link" href="member-dashboard.html" class="px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition">진행 상황 보기</a>
+          <button type="button" id="success-new-btn" class="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition">다른 상품도 확인하기</button>
         </div>
       </div>
     </div>
@@ -211,43 +231,95 @@
 
   <script>
     (function () {
-      var GUEST_TRIAL_KEY = 'ph_guest_trial_used';
-      var guestTrialStrict = false;
+      var DRAFT_KEY = 'ph_link_request_draft';
+      var DRAFT_MAX_AGE_MS = 60 * 60 * 1000;
+      var RESUME_PAGE = 'request-lite.html?resume=1';
 
-      var form = document.getElementById('guest-request-form');
+      var form = document.getElementById('link-request-form');
       var formCard = document.getElementById('form-card');
       var successCard = document.getElementById('success-card');
       var submitBtn = document.getElementById('submit-btn');
-      var productUrlInput = document.getElementById('productUrl');
+      var urlInput = document.getElementById('productUrl');
+      var nameInput = document.getElementById('productName');
+      var optionInput = document.getElementById('productOption');
+      var priceInput = document.getElementById('productPrice');
+      var noteInput = document.getElementById('productNote');
 
       var params = new URLSearchParams(window.location.search);
-      var prefillFields = window.__PH_PREFILL_FIELDS__ || {
-        url: 'productUrl',
-        name: 'productName',
-        option: 'productOption',
-        price: 'productPrice',
-        bannerHostId: 'extension-prefill-banner'
-      };
+      var currentUser = null;
+      var authKnown = false;
+      var submitting = false;
+      var lastScannedUrl = '';
 
+      var prefillFields = window.__PH_PREFILL_FIELDS__;
       if (window.RequestUrlPrefill) {
         RequestUrlPrefill.apply(prefillFields);
         RequestUrlPrefill.drainQueuedPrefill(prefillFields);
       } else if (params.get('url')) {
-        productUrlInput.value = params.get('url');
+        urlInput.value = params.get('url');
       }
 
-      async function enrichFromQuickScan() {
-        if (params.get('from') === 'extension') return;
-        var url = productUrlInput.value.trim();
-        if (!url) return;
-        var nameEl = document.getElementById('productName');
-        var priceEl = document.getElementById('productPrice');
-        var currentName = nameEl && nameEl.value.trim();
-        var badNameRe = /^(products|product|vp|item|goods|G마켓|지마켓|옥션|쿠팡|네이버|11번가|스마트스토어)(\s*상품)?$/i;
-        var needName = nameEl && (!currentName || badNameRe.test(currentName));
-        var needPrice = priceEl && !priceEl.value.trim();
-        if (!needName && !needPrice) return;
+      // ---------- 초안 저장 (로그인하러 다녀오는 동안 유지) ----------
+      function readForm() {
+        return {
+          url: urlInput.value.trim(),
+          productName: nameInput.value.trim(),
+          option: optionInput.value.trim(),
+          price: priceInput.value.trim(),
+          note: noteInput.value.trim()
+        };
+      }
 
+      function saveDraft() {
+        try {
+          sessionStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign(readForm(), { savedAt: Date.now() })));
+        } catch (e) { /* ignore */ }
+      }
+
+      function loadDraft() {
+        try {
+          var d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+          if (d && d.url && Date.now() - d.savedAt < DRAFT_MAX_AGE_MS) return d;
+        } catch (e) { /* ignore */ }
+        return null;
+      }
+
+      function clearDraft() {
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+      }
+
+      function applyDraft(d) {
+        urlInput.value = d.url || '';
+        nameInput.value = d.productName || '';
+        optionInput.value = d.option || '';
+        priceInput.value = d.price || '';
+        noteInput.value = d.note || '';
+      }
+
+      var resumeDraft = params.get('resume') === '1' ? loadDraft() : null;
+      if (resumeDraft) applyDraft(resumeDraft);
+
+      // ---------- 상품 1차 확인 (Quick Scan) ----------
+      var scanPreview = document.getElementById('scan-preview');
+      var scanStatus = document.getElementById('scan-status');
+      var scanDetail = document.getElementById('scan-detail');
+      var badNameRe = /^(products|product|vp|item|goods|G마켓|지마켓|옥션|쿠팡|네이버|11번가|스마트스토어)(\s*상품)?$/i;
+
+      function showScan(status, detail) {
+        scanStatus.textContent = status;
+        scanDetail.textContent = detail || '';
+        scanPreview.classList.remove('hidden');
+      }
+
+      function formatWon(n) {
+        return Math.round(n).toLocaleString('ko-KR') + '원';
+      }
+
+      async function runQuickScan() {
+        var url = urlInput.value.trim();
+        if (!/^https?:\/\/\S{6,}/i.test(url) || url === lastScannedUrl) return;
+        lastScannedUrl = url;
+        showScan('🔎 상품을 확인하는 중…', '');
         try {
           var res = await fetch('/api/quick-scan', {
             method: 'POST',
@@ -255,164 +327,267 @@
             body: JSON.stringify({ url: url })
           });
           var data = await res.json().catch(function () { return {}; });
-          if (!data.ok || !data.scan) return;
-          var scanName = data.scan.productName || '';
-          if (needName && scanName && !badNameRe.test(scanName)) {
-            nameEl.value = scanName;
+          if (urlInput.value.trim() !== url) return;
+          if (!res.ok || !data.ok || !data.scan) {
+            showScan('링크를 받았어요', data.error || '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+            return;
           }
-          if (needPrice && data.scan.detectedPrice) {
-            priceEl.value = window.RequestUrlPrefill && RequestUrlPrefill.formatDisplayPrice
-              ? RequestUrlPrefill.formatDisplayPrice(data.scan.detectedPrice)
-              : String(Math.round(data.scan.detectedPrice));
+          var scan = data.scan;
+          var name = scan.productName && !badNameRe.test(scan.productName) ? scan.productName : '';
+          var currentName = nameInput.value.trim();
+          if (name && (!currentName || badNameRe.test(currentName))) nameInput.value = name;
+          if (scan.detectedPrice && !priceInput.value.trim()) {
+            priceInput.value = window.RequestUrlPrefill && RequestUrlPrefill.formatDisplayPrice
+              ? RequestUrlPrefill.formatDisplayPrice(scan.detectedPrice)
+              : String(Math.round(scan.detectedPrice));
           }
+          var parts = [];
+          if (scan.marketplace && scan.marketplace.name) parts.push(scan.marketplace.name);
+          if (name) parts.push(name);
+          if (scan.detectedPrice) parts.push(formatWon(scan.detectedPrice));
+          if (name || scan.detectedPrice) {
+            showScan('✓ 상품을 확인했어요', parts.join(' · ') + ' — 이 상품과 같은 모델·옵션으로 비교합니다.');
+          } else {
+            showScan('링크를 받았어요', (parts[0] ? parts[0] + ' · ' : '') + '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+          }
+        } catch (e) {
+          showScan('링크를 받았어요', '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+        }
+      }
+
+      var scanTimer = null;
+      function scheduleScan() {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(runQuickScan, 600);
+      }
+      urlInput.addEventListener('input', scheduleScan);
+      urlInput.addEventListener('paste', function () { setTimeout(runQuickScan, 50); });
+      if (urlInput.value.trim() && params.get('from') !== 'extension' && !resumeDraft) runQuickScan();
+
+      document.getElementById('single-option-btn').addEventListener('click', function () {
+        optionInput.value = '단일옵션';
+        optionInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+
+      // ---------- 입력 검증 ----------
+      function validate() {
+        var d = readForm();
+        if (!d.url) {
+          alert('상품 링크를 붙여넣어 주세요.');
+          urlInput.focus();
+          return null;
+        }
+        if (window.UrlSafety && UrlSafety.validateProductLinkUrl) {
+          var urlCheck = UrlSafety.validateProductLinkUrl(d.url);
+          if (!urlCheck.ok) {
+            alert(urlCheck.error);
+            urlInput.focus();
+            return null;
+          }
+          d.url = urlCheck.normalized;
+          urlInput.value = d.url;
+          d.urlFlagged = !!urlCheck.flagged;
+          d.urlCheck = urlCheck;
+        }
+        if (window.RequestFormValidate && RequestFormValidate.validateOption) {
+          var optionCheck = RequestFormValidate.validateOption(d.option);
+          if (!optionCheck.ok) {
+            alert(optionCheck.error);
+            optionInput.focus();
+            return null;
+          }
+          d.option = optionCheck.value;
+        } else if (!d.option) {
+          alert('꼭 맞아야 하는 옵션을 적어 주세요. 옵션이 없으면 "단일옵션"을 눌러 주세요.');
+          optionInput.focus();
+          return null;
+        }
+        return d;
+      }
+
+      function confirmFlagged(d) {
+        if (!d.urlFlagged) return true;
+        if (window.RequestFormValidate && RequestFormValidate.confirmFlaggedUrl) {
+          return RequestFormValidate.confirmFlaggedUrl(d.urlCheck);
+        }
+        return confirm('등록되지 않은 쇼핑몰 링크입니다.\n주소를 한 번 더 확인해 주세요.\n\n이 링크로 의뢰할까요?');
+      }
+
+      // ---------- 로그인 상태 ----------
+      function rememberLogin(user) {
+        try {
+          var info = { uid: user.uid, email: user.email || '', displayName: user.displayName || '' };
+          localStorage.setItem('loggedIn', 'true');
+          localStorage.setItem('currentUser', JSON.stringify(info));
+          localStorage.setItem('user', JSON.stringify(info));
+          if (user.email) localStorage.setItem('loggedInEmail', user.email);
         } catch (e) { /* ignore */ }
       }
 
-      enrichFromQuickScan();
-
-      function memberRegisterUrl() {
-        return 'register.html?next=' + encodeURIComponent('request-v2.html') + '&reason=guest_trial';
-      }
-
-      function maybeShowTrialUsed() {
-        if (!guestTrialStrict) return;
-        if (localStorage.getItem(GUEST_TRIAL_KEY) === 'true') {
-          showTrialUsedMessage();
+      function renderAuthState() {
+        document.getElementById('auth-loading').classList.toggle('hidden', authKnown);
+        document.getElementById('submit-member').classList.toggle('hidden', !authKnown || !currentUser);
+        document.getElementById('submit-guest').classList.toggle('hidden', !authKnown || !!currentUser);
+        document.getElementById('header-account-link').classList.toggle('hidden', !currentUser);
+        if (currentUser) {
+          var who = currentUser.displayName ? currentUser.displayName + '님' : '';
+          document.getElementById('member-identity').textContent =
+            (who ? who + ' · ' : '') + '결과는 ' + (currentUser.email || '가입한 연락처') + '로 보내드려요';
         }
       }
 
-      fetch('/api/guest-trial-config')
-        .then(function (r) { return r.json(); })
-        .then(function (cfg) {
-          guestTrialStrict = !!(cfg && cfg.strictLimits);
-          maybeShowTrialUsed();
-        })
-        .catch(function () { maybeShowTrialUsed(); });
-
-      function showTrialUsedMessage() {
-        formCard.innerHTML = '<div class="text-center py-6">' +
-          '<div class="text-4xl mb-4">✅</div>' +
-          '<h2 class="text-xl font-bold text-gray-900 mb-2">무료 체험 1회를 이미 사용하셨어요</h2>' +
-          '<p class="text-gray-600 mb-6 text-sm leading-relaxed">회원가입하시면 추가 의뢰·내역 확인·결과 알림을 이용하실 수 있습니다.</p>' +
-          '<div class="flex flex-col sm:flex-row gap-3 justify-center">' +
-          '<a href="' + memberRegisterUrl() + '" class="px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition">회원가입 후 의뢰하기</a>' +
-          '<a href="index.html" class="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition">홈으로</a>' +
-          '</div></div>';
+      function onAuthChanged(user) {
+        currentUser = user || null;
+        authKnown = true;
+        if (user) rememberLogin(user);
+        renderAuthState();
+        if (user && resumeDraft && !submitting) {
+          var banner = document.getElementById('resume-banner');
+          banner.textContent = '로그인했어요. 입력하신 내용으로 바로 의뢰를 보냅니다…';
+          banner.classList.remove('hidden');
+          resumeDraft = null;
+          submitRequest({ skipFlagConfirm: true });
+        }
       }
 
-      form.addEventListener('submit', async function (e) {
+      function bindAuth() {
+        if (window.PhAuth) {
+          window.PhAuth.onChange(onAuthChanged);
+        }
+      }
+      if (window.PhAuth) bindAuth();
+      else window.addEventListener('ph-auth-ready', bindAuth, { once: true });
+
+      setTimeout(function () {
+        if (!authKnown) {
+          authKnown = true;
+          renderAuthState();
+        }
+      }, 4000);
+
+      // ---------- 로그인으로 이어가기 ----------
+      function prepareLeave() {
+        var d = validate();
+        if (!d || !confirmFlagged(d)) return false;
+        saveDraft();
+        return true;
+      }
+
+      document.getElementById('continue-kakao').addEventListener('click', function () {
+        if (!prepareLeave()) return;
+        this.disabled = true;
+        window.location.href = AuthReturn.withNext('register.html?auto=kakao', RESUME_PAGE);
+      });
+
+      document.getElementById('continue-email-signup').addEventListener('click', function (e) {
         e.preventDefault();
-        if (guestTrialStrict && localStorage.getItem(GUEST_TRIAL_KEY) === 'true') {
-          showTrialUsedMessage();
+        if (!prepareLeave()) return;
+        window.location.href = AuthReturn.withNext('register.html', RESUME_PAGE);
+      });
+
+      document.getElementById('continue-email-login').addEventListener('click', function (e) {
+        e.preventDefault();
+        if (!prepareLeave()) return;
+        window.location.href = AuthReturn.withNext('login.html', RESUME_PAGE);
+      });
+
+      document.getElementById('continue-google').addEventListener('click', async function () {
+        if (!window.PhAuth) {
+          alert('로그인을 준비하는 중입니다. 잠시 후 다시 눌러 주세요.');
           return;
         }
-
-        var url = productUrlInput.value.trim();
-        var productName = document.getElementById('productName').value.trim();
-        var optionName = document.getElementById('productOption').value.trim();
-        var email = document.getElementById('userEmail').value.trim();
-        var priceRaw = document.getElementById('productPrice').value.trim();
-        var priceVal = window.RequestUrlPrefill && RequestUrlPrefill.parsePriceInput
-          ? RequestUrlPrefill.parsePriceInput(priceRaw)
-          : priceRaw.replace(/[^\d]/g, '');
-        var privacyAgree = document.getElementById('privacyAgree').checked;
-
-        if (!url) {
-          alert('쇼핑몰 상품 링크를 입력해주세요.');
-          productUrlInput.focus();
-          return;
-        }
-
-        if (window.RequestFormValidate && RequestFormValidate.validateOption) {
-          var optionCheck = RequestFormValidate.validateOption(optionName);
-          if (!optionCheck.ok) {
-            alert(optionCheck.error);
-            document.getElementById('productOption').focus();
-            return;
-          }
-          optionName = optionCheck.value;
-        } else if (!optionName) {
-          alert('옵션을 입력해주세요. 옵션이 없으면 "단일옵션"이라고 적어주세요.');
-          return;
-        }
-
-        if (window.UrlSafety && UrlSafety.validateProductLinkUrl) {
-          var urlCheck = UrlSafety.validateProductLinkUrl(url);
-          if (!urlCheck.ok) {
-            alert(urlCheck.error);
-            return;
-          }
-          url = urlCheck.normalized;
-          productUrlInput.value = url;
-          if (urlCheck.flagged && window.RequestFormValidate && RequestFormValidate.confirmFlaggedUrl) {
-            if (!RequestFormValidate.confirmFlaggedUrl(urlCheck)) return;
-          } else if (urlCheck.flagged) {
-            var proceed = confirm(
-              '등록되지 않은 쇼핑몰 링크입니다.\n' +
-              '악성 사이트일 수 있으니 주소를 한번 더 확인해 주세요.\n\n' +
-              '이 링크로 의뢰를 접수할까요?'
-            );
-            if (!proceed) return;
-          }
-        }
-
-        if (!privacyAgree) {
-          alert('개인정보 수집·이용에 동의해주세요.');
-          return;
-        }
-
-        submitBtn.disabled = true;
-        submitBtn.textContent = '접수 중...';
-
+        if (!prepareLeave()) return;
+        var btn = this;
+        btn.disabled = true;
         try {
-          var res = await fetch('/api/guest-request', {
+          resumeDraft = loadDraft();
+          await window.PhAuth.signInWithGoogle();
+        } catch (err) {
+          resumeDraft = null;
+          if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+            alert(err.code === 'auth/popup-blocked'
+              ? '팝업이 차단되었습니다. 팝업을 허용하거나 카카오로 계속해 주세요.'
+              : 'Google 로그인 중 문제가 생겼습니다. 카카오로 계속하거나 잠시 후 다시 시도해 주세요.');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // ---------- 의뢰 보내기 ----------
+      async function submitRequest(options) {
+        options = options || {};
+        if (submitting) return;
+        var d = validate();
+        if (!d) return;
+        if (!options.skipFlagConfirm && !confirmFlagged(d)) return;
+        if (!currentUser) {
+          renderAuthState();
+          return;
+        }
+
+        submitting = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = '보내는 중...';
+        try {
+          var idToken = await currentUser.getIdToken();
+          var priceVal = window.RequestUrlPrefill && RequestUrlPrefill.parsePriceInput
+            ? RequestUrlPrefill.parsePriceInput(d.price)
+            : d.price.replace(/[^\d]/g, '');
+          var res = await fetch('/api/link-request', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
             body: JSON.stringify({
-              url: url,
-              email: email,
-              productName: productName,
-              optionName: optionName,
+              url: d.url,
+              productName: d.productName,
+              optionName: d.option,
               price: priceVal || null,
-              privacyAgree: true
+              note: d.note
             })
           });
-
           var data = await res.json().catch(function () { return {}; });
-
-          if (res.status === 409 || data.code === 'GUEST_TRIAL_USED' || data.code === 'GUEST_TRIAL_IP_USED') {
-            if (guestTrialStrict) localStorage.setItem(GUEST_TRIAL_KEY, 'true');
-            showTrialUsedMessage();
-            return;
-          }
-
-          if (!res.ok) {
-            throw new Error(data.error || '의뢰 접수에 실패했습니다.');
-          }
-
-          if (guestTrialStrict) localStorage.setItem(GUEST_TRIAL_KEY, 'true');
+          if (!res.ok) throw new Error(data.error || '의뢰를 보내지 못했습니다. 잠시 후 다시 시도해 주세요.');
 
           if (window.CustomerNotification && CustomerNotification.sendAdminNewRequestEmail && !data.adminNotifySent) {
             CustomerNotification.sendAdminNewRequestEmail({
               requestNumber: data.requestNumber,
-              requestType: '게스트 체험 (1회)',
-              customerEmail: email,
-              productUrl: url,
-              productOption: optionName,
+              requestType: '회원 링크 의뢰',
+              customerEmail: currentUser.email,
+              productUrl: d.url,
+              productOption: d.option,
               productPrice: priceVal || null
             }).catch(function () {});
           }
 
+          clearDraft();
+          document.getElementById('resume-banner').classList.add('hidden');
+          document.getElementById('success-email').textContent = currentUser.email || '가입한 연락처';
+          document.getElementById('success-req-num').textContent = String(data.requestNumber || '-').replace(/^#/, '');
+          if (data.resultUrl) document.getElementById('success-result-link').href = data.resultUrl;
           formCard.classList.add('hidden');
           successCard.classList.remove('hidden');
-          document.getElementById('success-email').textContent = email;
-          document.getElementById('success-req-num').textContent = data.requestNumber || '-';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
-          alert(err.message || '의뢰 접수 중 오류가 발생했습니다.');
+          alert(err.message || '의뢰를 보내지 못했습니다.');
         } finally {
+          submitting = false;
           submitBtn.disabled = false;
-          submitBtn.textContent = '구매판단 리포트 의뢰하기';
+          submitBtn.textContent = '상품 링크 보내기';
         }
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitRequest();
+      });
+
+      document.getElementById('success-new-btn').addEventListener('click', function () {
+        form.reset();
+        lastScannedUrl = '';
+        scanPreview.classList.add('hidden');
+        successCard.classList.add('hidden');
+        formCard.classList.remove('hidden');
+        urlInput.focus();
       });
     })();
   </script>

@@ -10,6 +10,9 @@
     "build": "npx tailwindcss -c tailwind.config.js -i ./styles/tailwind-input.css -o ./styles/tailwind.build.css --minify",
     "build:css": "npm run build",
     "test:payment": "node scripts/self-test-security-payment.js",
+    "test:matching": "node scripts/self-test-product-matching.js",
+    "test:journey": "node scripts/self-test-customer-journey.js",
+    "test": "npm run test:payment && npm run test:matching && npm run test:journey",
     "deploy:firestore-rules": "firebase deploy --only firestore:rules --project pricehunter-99a1b --non-interactive"
   },
   "keywords": [

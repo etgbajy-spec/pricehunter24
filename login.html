@@ -18,6 +18,10 @@
     <meta http-equiv="Content-Security-Policy" content="frame-src 'self' https://www.google.com https://recaptcha.google.com https://kauth.kakao.com https://pricehunter-99a1b.firebaseapp.com https://*.firebaseapp.com https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebasestorage.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://developers.kakao.com https://kapi.kakao.com https://kauth.kakao.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.emailjs.com https://www.gstatic.com https://*.gstatic.com https://apis.google.com https://*.googleapis.com;" />
     
     <meta name="cache-buster" content="v1.0-20241220" />
+    <script src="auth-return.js"></script>
+    <script>
+      if (window.AuthReturn) AuthReturn.captureFromQuery();
+    </script>
     <script>
       // 강제 캐시 무효화 및 디버깅
       console.log('🚀 login.html v1.0 로드됨');
@@ -473,7 +477,9 @@
         const { doc, getDoc } = window.firebaseFirestoreFunctions;
         const userRef = doc(window.firebaseDb, 'users', firebaseUser.uid);
         const userDoc = await getDoc(userRef);
-        const needsProfile = !userDoc.exists() || !userDoc.data()?.name || !userDoc.data()?.phone;
+        const resolvedName = String((userDoc.exists() && userDoc.data()?.name) || userData.displayName || '').trim();
+        const needsProfile = !resolvedName;
+        const returnTarget = window.AuthReturn ? AuthReturn.peek() : '';
 
         if (needsProfile) {
           await upsertUser(userData, {
@@ -485,16 +491,22 @@
           localStorage.setItem('currentUser', JSON.stringify(userData));
           localStorage.setItem('user', JSON.stringify(userData));
           if (userData.email) localStorage.setItem('loggedInEmail', userData.email);
-          window.location.href = 'complete-profile.html';
+          window.location.href = window.AuthReturn
+            ? AuthReturn.withNext('complete-profile.html', returnTarget)
+            : 'complete-profile.html';
           return;
         }
 
-        await upsertUser(userData, { lastLogin: new Date() });
+        await upsertUser(userData, { lastLogin: new Date(), name: resolvedName, profileIncomplete: false });
         localStorage.setItem('loggedIn', 'true');
         localStorage.setItem('currentUser', JSON.stringify(userData));
         localStorage.setItem('user', JSON.stringify(userData));
         if (userData.email) localStorage.setItem('loggedInEmail', userData.email);
 
+        if (returnTarget) {
+          window.location.href = AuthReturn.consume('index.html');
+          return;
+        }
         showToast(isNewUser ? '카카오 회원가입이 완료되었습니다!' : '카카오 로그인 성공!', 'success');
         setTimeout(function() {
           window.location.href = 'index.html';
@@ -626,10 +638,10 @@
             recordLoginAttempt(true);
             showToast(`로그인 성공! (${totalLoginTime.toFixed(0)}ms)`, 'success');
             
-            // 메인 페이지로 리다이렉트
+            const nextPage = window.AuthReturn ? AuthReturn.consume('index.html') : 'index.html';
             setTimeout(() => {
-              window.location.href = 'index.html';
-            }, 1000);
+              window.location.href = nextPage;
+            }, nextPage === 'index.html' ? 1000 : 300);
             
           } catch (error) {
             console.error('❌ Firebase Auth 로그인 실패:', error);

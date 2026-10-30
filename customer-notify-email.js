@@ -4,6 +4,7 @@
 'use strict';
 
 const { sendEmailJs } = require('./emailjs-rest');
+const { buildResultUrl } = require('./result-view-core');
 
 const EMAILJS_SITE_URL = process.env.SITE_URL || 'https://pricehunt24.com';
 
@@ -63,14 +64,26 @@ function buildCustomerReceivedParams(params) {
   const reqNum = params.requestNumber || '';
   const optionLabel = String(params.productOption || params.optionName || '').slice(0, 200);
   const subjectLine = '[PriceHunter] 의뢰가 접수되었습니다';
+  const resultUrl = params.resultUrl || '';
 
   const detailLines = [
     '의뢰 번호: ' + reqNum,
     '옵션: ' + (optionLabel || '(미입력)'),
     guest ? '유형: 무료 체험 (1회)' : '유형: 회원 의뢰',
-    '예상 소요: 24~48시간 내 결과 안내',
+    resultUrl ? '예상 소요: 최대 24시간' : '예상 소요: 24~48시간 내 결과 안내',
     '접수 시각: ' + new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
   ].join('\n');
+
+  let checkUrl = guest
+    ? EMAILJS_SITE_URL + '/guest-result.html?email=' + encodeURIComponent(String(params.toEmail).trim())
+    : EMAILJS_SITE_URL + '/member-dashboard.html';
+  let ctaLabel = guest ? '의뢰 현황 확인하기 →' : '내 의뢰 보기 →';
+  let footerMessage = '검토가 완료되면 이메일로 결과 안내를 드립니다. PriceHunter 사이트에서도 진행 상황을 확인하실 수 있습니다.';
+  if (resultUrl) {
+    checkUrl = resultUrl;
+    ctaLabel = '진행 상황 보기 →';
+    footerMessage = '확인이 끝나면 다시 알려드립니다. 아래 버튼의 링크에서 로그인 없이 진행 상황과 결과를 바로 보실 수 있습니다.';
+  }
 
   return withSubjectFields(subjectLine, {
     to_email: String(params.toEmail).trim(),
@@ -81,11 +94,9 @@ function buildCustomerReceivedParams(params) {
     headline: recipientName + '님, 구매판단 리포트 의뢰가 접수되었습니다.',
     request_number: reqNum,
     product_name: detailLines,
-    footer_message: '검토가 완료되면 이메일로 결과 안내를 드립니다. PriceHunter 사이트에서도 진행 상황을 확인하실 수 있습니다.',
-    check_url: guest
-      ? EMAILJS_SITE_URL + '/guest-result.html?email=' + encodeURIComponent(String(params.toEmail).trim())
-      : EMAILJS_SITE_URL + '/member-dashboard.html',
-    cta_label: guest ? '의뢰 현황 확인하기 →' : '내 의뢰 보기 →',
+    footer_message: footerMessage,
+    check_url: checkUrl,
+    cta_label: ctaLabel,
     is_guest: guest ? 'yes' : '',
     has_result: '',
     site_teaser: '담당자가 상품 링크·옵션·시장 가격을 검토한 뒤 구매 판단 리포트를 작성합니다.',
@@ -129,7 +140,13 @@ function buildCustomerCompleteParams(params) {
   let ctaLabel;
   let siteTeaser;
 
-  if (guest) {
+  if (params.resultUrl) {
+    headline = recipientName + '님, 요청하신 상품 확인이 끝났습니다.';
+    siteTeaser = '가격·옵션·판매처를 확인한 결과와 구매 의견을 준비했습니다.';
+    footerMessage = '아래 버튼을 누르면 로그인 없이 결과를 바로 보실 수 있습니다.';
+    checkUrl = params.resultUrl;
+    ctaLabel = '결과 바로 보기 →';
+  } else if (guest) {
     headline = recipientName + '님, 무료 체험 의뢰 검토가 완료되었습니다.';
     siteTeaser = '검토가 완료되었습니다. 가격·판매처·구매 판단이 담긴 리포트 전문은 회원가입 후 사이트에서 확인하실 수 있습니다.';
     footerMessage = '아래 버튼을 눌러 PriceHunter 사이트에서 안내에 따라 결과를 확인해 주세요.';
@@ -180,6 +197,7 @@ function buildParamsFromRequestData(data, overrides) {
     isGuest: data.isGuest === true || data.source === 'guest_trial',
     source: data.source || '',
     requestType: overrides.requestType || (data.isGuest ? '게스트 체험 (1회)' : '회원 의뢰'),
+    resultUrl: data.resultToken ? buildResultUrl(data.resultToken, EMAILJS_SITE_URL) : '',
     purchaseReport: data.purchaseReport || null,
     adminResponse: data.adminResponse || null
   }, overrides);

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>구매 확인 결과 — PriceHunter</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="purchase-report.js"></script>
+  <style>
+    body { font-family: 'Noto Sans KR', sans-serif; word-break: keep-all; overflow-wrap: break-word; }
+    .break-all { word-break: break-all; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-[#0F1E3A] to-[#1A2F4F] text-gray-900">
+  <header class="w-full px-4 py-4">
+    <div class="max-w-2xl mx-auto flex items-center justify-between">
+      <a href="index.html" class="text-white font-bold text-lg hover:text-emerald-200 transition">← 프라이스헌터</a>
+      <a href="member-dashboard.html" class="text-sm text-emerald-200 hover:text-white transition">내 의뢰 전체 보기</a>
+    </div>
+  </header>
+
+  <main class="px-4 pb-16">
+    <div class="max-w-2xl mx-auto">
+      <div id="demo-banner" class="hidden mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>예시 리포트</strong>입니다. 실제 의뢰 결과도 이런 형태로 보내드립니다.
+      </div>
+
+      <div id="state-loading" class="bg-white/95 rounded-2xl shadow-2xl p-8 text-center">
+        <div class="inline-block w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-4"></div>
+        <p class="text-gray-600">결과를 불러오는 중…</p>
+      </div>
+
+      <div id="state-error" class="hidden bg-white/95 rounded-2xl shadow-2xl p-8 text-center">
+        <div class="text-4xl mb-3">🔎</div>
+        <h1 class="text-xl font-bold text-gray-900 mb-2">결과를 찾을 수 없어요</h1>
+        <p id="error-message" class="text-gray-600 text-sm mb-6"></p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <a href="member-dashboard.html" class="px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition">로그인해서 내 의뢰 보기</a>
+          <a href="index.html" class="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition">홈으로</a>
+        </div>
+      </div>
+
+      <div id="state-progress" class="hidden bg-white/95 rounded-2xl shadow-2xl p-6 sm:p-8">
+        <div class="text-center mb-6">
+          <span class="inline-block px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-bold mb-3">확인 중</span>
+          <h1 class="text-2xl font-extrabold text-gray-900 mb-2">상품을 확인하고 있어요</h1>
+          <p class="text-gray-600 text-sm leading-relaxed">확인이 끝나면 카카오톡·이메일로 알려드리고,<br>이 페이지에서도 바로 결과를 보실 수 있습니다.</p>
+        </div>
+        <ol class="space-y-3 mb-6">
+          <li class="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <span class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center text-sm font-bold">✓</span>
+            <span class="text-sm font-semibold text-emerald-900">의뢰 접수 완료</span>
+          </li>
+          <li class="flex items-center gap-3 p-3 rounded-xl bg-sky-50 border border-sky-200">
+            <span class="w-7 h-7 rounded-full bg-sky-500 text-white flex items-center justify-center text-sm font-bold animate-pulse">2</span>
+            <span class="text-sm font-semibold text-sky-900">같은 모델·옵션으로 가격·배송·판매처 확인 중</span>
+          </li>
+          <li class="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+            <span class="w-7 h-7 rounded-full bg-gray-300 text-white flex items-center justify-center text-sm font-bold">3</span>
+            <span class="text-sm text-gray-600">결과와 구매 의견 안내 (최대 24시간)</span>
+          </li>
+        </ol>
+        <div id="progress-request" class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700 space-y-1"></div>
+        <div class="mt-6 text-center">
+          <a href="request-lite.html" class="inline-block px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition">다른 상품도 확인하기</a>
+        </div>
+      </div>
+
+      <div id="state-complete" class="hidden bg-white/95 rounded-2xl shadow-2xl p-6 sm:p-8">
+        <div id="complete-request" class="mb-5 text-sm text-gray-600 space-y-1"></div>
+        <div id="report-container"></div>
+        <div id="complete-actions" class="mt-8 pt-6 border-t border-gray-200 space-y-3">
+          <a id="btn-go-seller" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden w-full py-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg text-center shadow transition">추천 구매처로 이동 →</a>
+          <p id="go-seller-note" class="hidden text-xs text-gray-500 text-center">실제 결제는 해당 쇼핑몰에서 진행됩니다. 결제 전 옵션을 한 번 더 확인해 주세요.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <a href="request-lite.html" class="py-3 rounded-xl border-2 border-emerald-500 text-emerald-700 font-bold text-center hover:bg-emerald-50 transition">다른 상품도 확인하기</a>
+            <a href="member-dashboard.html" class="py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold text-center hover:bg-gray-50 transition">내 의뢰 전체 보기</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var DEMO_RESULTS = {
+        complete: {
+          requestNumber: 'PH-DEMO001',
+          productName: '소니 WH-1000XM5 노이즈캔슬링 헤드폰',
+          optionName: '블랙',
+          productUrl: 'https://www.coupang.com/',
+          requestedPrice: 429000,
+          status: 'complete',
+          createdAt: Date.now() - 5 * 60 * 60 * 1000,
+          completedAt: Date.now() - 60 * 60 * 1000,
+          report: {
+            reportVersion: 'v2',
+            price: '389,000원',
+            origin: '네이버 스마트스토어 (공식 판매처)',
+            link: 'https://shopping.naver.com/',
+            summary: '<p>같은 모델(WH-1000XM5)·같은 색상 기준으로 <strong>40,000원 더 저렴한 공식 판매처</strong>를 확인했습니다.</p><p>더 싼 19,000원 상품은 헤드폰이 아닌 <strong>전용 케이스</strong>여서 제외했습니다.</p>',
+            decision: {
+              verdict: 'buy',
+              summary: '공식 판매처에서 389,000원에 구매하시는 것을 추천합니다. 무료배송이며 국내 정식 AS가 됩니다.',
+              confidence: 90
+            },
+            priceAnalysis: { currentPrice: '429,000원', lowestPrice: '389,000원', requestedPrice: '429,000원', trend: 'stable' },
+            sellerAnalysis: { sellerName: '네이버 스마트스토어 (공식 판매처)', trustScore: 90, risks: '없음 · 국내 정식 수입품', domesticVsImport: '국내 정식 판매처라 AS·반품이 간편합니다.' },
+            evidenceNotes: '확인일시: 예시\n비교 범위: 판매처 12곳 확인, 동일 모델·옵션 7곳\n제외: 전용 케이스 19,000원 — 헤드폰 본품이 아님'
+          }
+        },
+        pending: {
+          requestNumber: 'PH-DEMO002',
+          productName: '삼성 비스포크 냉장고 4도어 875L',
+          optionName: '새틴 베이지',
+          status: 'in_progress',
+          createdAt: Date.now() - 20 * 60 * 1000,
+          report: null
+        }
+      };
+
+      function el(id) { return document.getElementById(id); }
+
+      function show(stateId) {
+        ['state-loading', 'state-error', 'state-progress', 'state-complete'].forEach(function (id) {
+          el(id).classList.toggle('hidden', id !== stateId);
+        });
+      }
+
+      function formatDate(ms) {
+        if (!ms) return '';
+        return new Date(ms).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      }
+
+      function appendLine(container, label, value, isLink) {
+        if (!value) return;
+        var row = document.createElement('div');
+        var strong = document.createElement('span');
+        strong.className = 'text-gray-500';
+        strong.textContent = label + ' ';
+        row.appendChild(strong);
+        if (isLink && /^https?:\/\//i.test(value)) {
+          var a = document.createElement('a');
+          a.href = value;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = 'text-emerald-700 underline break-all';
+          a.textContent = value.length > 60 ? value.slice(0, 60) + '…' : value;
+          row.appendChild(a);
+        } else {
+          var span = document.createElement('span');
+          span.className = 'font-semibold text-gray-800';
+          span.textContent = value;
+          row.appendChild(span);
+        }
+        container.appendChild(row);
+      }
+
+      function renderRequestInfo(container, result) {
+        container.innerHTML = '';
+        appendLine(container, '상품', result.productName);
+        appendLine(container, '옵션', result.optionName);
+        appendLine(container, '보내주신 링크', result.productUrl, true);
+        appendLine(container, '의뢰 번호', result.requestNumber);
+        appendLine(container, '접수', formatDate(result.createdAt));
+        if (result.completedAt) appendLine(container, '확인 완료', formatDate(result.completedAt));
+      }
+
+      function renderComplete(result) {
+        renderRequestInfo(el('complete-request'), result);
+        var container = el('report-container');
+        if (window.PurchaseReport && result.report) {
+          container.innerHTML = PurchaseReport.renderCustomerResultHTML(result.report, {
+            requestedPrice: result.requestedPrice,
+            includeActions: false
+          });
+        } else {
+          container.innerHTML = '<p class="text-gray-600">확인이 완료되었습니다. 자세한 내용은 내 의뢰에서 확인해 주세요.</p>';
+        }
+        var link = result.report && result.report.link;
+        if (link && /^https?:\/\//i.test(link)) {
+          el('btn-go-seller').href = link;
+          el('btn-go-seller').classList.remove('hidden');
+          el('go-seller-note').classList.remove('hidden');
+        }
+        show('state-complete');
+      }
+
+      function render(result) {
+        if (result.status === 'complete') {
+          renderComplete(result);
+        } else {
+          renderRequestInfo(el('progress-request'), result);
+          show('state-progress');
+        }
+      }
+
+      function showError(message) {
+        el('error-message').textContent = message;
+        show('state-error');
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var demo = params.get('demo');
+      if (demo) {
+        el('demo-banner').classList.remove('hidden');
+        render(demo === 'pending' ? DEMO_RESULTS.pending : DEMO_RESULTS.complete);
+        return;
+      }
+
+      var token = params.get('t') || '';
+      if (!token) {
+        showError('결과 링크가 올바르지 않습니다. 알림으로 받은 링크를 다시 눌러 주세요.');
+        return;
+      }
+
+      fetch('/api/result?t=' + encodeURIComponent(token), { cache: 'no-store' })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok || !data.ok) throw new Error(data.error || '결과를 불러오지 못했습니다.');
+            render(data.result);
+          });
+        })
+        .catch(function (err) {
+          showError(err.message || '결과를 불러오지 못했습니다.');
+        });
+    })();
+  </script>
+</body>
+</html>
