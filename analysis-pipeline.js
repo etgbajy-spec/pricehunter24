@@ -5,6 +5,11 @@
 'use strict';
 
 const ReportPresets = require('./report-presets');
+const ProductMatching = require('./product-matching');
+const ShoppingSearch = require('./shopping-search');
+
+const MAX_STORED_CANDIDATES = 15;
+const MAX_PROMPT_CANDIDATES = 8;
 
 const REPORT_JSON_SCHEMA = {
   reportVersion: 'v2',
@@ -309,7 +314,8 @@ async function fetchPageMeta(url) {
 /**
  * 1단계: 가격·판매처 데이터 수집
  */
-async function collectPrices(requestData) {
+async function collectPrices(requestData, options) {
+  options = options || {};
   const productName = requestData.name || requestData.productName || '';
   const description = requestData.description || requestData.desc || '';
   const urlList = []
@@ -322,17 +328,26 @@ async function collectPrices(requestData) {
   const uniqueUrls = [...new Set(urlList)];
   const referenceUrl = uniqueUrls[0] || '';
   const requestedPrice = parsePriceNumber(requestData.price || requestData.userPrice);
-  const sources = [];
 
-  for (const url of uniqueUrls.slice(0, 3)) {
-    const meta = await fetchPageMeta(url);
-    if (meta) sources.push({ type: 'reference_url', ...meta });
-  }
+  const wantsSearch = options.searchCandidates !== false;
+  const earlySearch = wantsSearch && productName ? ShoppingSearch.searchCandidates(productName) : null;
+  const sources = (await Promise.all(uniqueUrls.slice(0, 3).map(fetchPageMeta)))
+    .filter(Boolean)
+    .map(meta => ({ type: 'reference_url', ...meta }));
 
   const marketplace = detectMarketplace(referenceUrl);
   const referencePrices = sources.map(s => s.detectedPrice).filter(Boolean);
   const referencePrice = referencePrices.length ? Math.min(...referencePrices) : null;
-  const prices = [requestedPrice, referencePrice].filter(Boolean);
+
+  let comparison = null;
+  if (wantsSearch) {
+    const searchName = productName || (sources.find(s => s.title) || {}).title || '';
+    const search = earlySearch ? await earlySearch : await ShoppingSearch.searchCandidates(searchName);
+    comparison = buildComparison(search, { productName: searchName, referencePrice, requestedPrice, marketplace });
+  }
+  const bestCandidate = comparison && comparison.bestCandidate;
+
+  const prices = [requestedPrice, referencePrice, bestCandidate && bestCandidate.price].filter(Boolean);
   const lowest = prices.length ? Math.min(...prices) : null;
   const highest = prices.length ? Math.max(...prices) : null;
   const avg = prices.length
@@ -358,7 +373,48 @@ async function collectPrices(requestData) {
     trend,
     marketplace,
     sources,
-    summary: buildPriceCollectionSummary({ productName, requestedPrice, referencePrice, lowest, avg, trend, marketplace })
+    candidateSearch: comparison ? comparison.search : null,
+    candidates: comparison ? comparison.candidates : [],
+    bestCandidate: bestCandidate || null,
+    automation: comparison ? comparison.automation : null,
+    summary: buildPriceCollectionSummary({
+      productName, requestedPrice, referencePrice, lowest, avg, trend, marketplace,
+      automation: comparison && comparison.automation
+    })
+  };
+}
+
+/**
+ * 비교 후보 동일 상품 판별 + 자동화 확신도
+ */
+function buildComparison(search, ctx) {
+  const ranked = ProductMatching.rankCandidates(ctx.productName, search.candidates, {
+    referencePrice: ctx.referencePrice || ctx.requestedPrice
+  });
+  const automation = ProductMatching.assessAutomation(ranked, {
+    referencePrice: ctx.referencePrice,
+    requestedPrice: ctx.requestedPrice,
+    isImport: !!(ctx.marketplace && ctx.marketplace.trust < 75)
+  });
+  if (search.status !== 'ok') {
+    automation.reasons.unshift(
+      search.status === 'not_configured'
+        ? '비교 후보 자동 수집 미설정 (NAVER_CLIENT_ID)'
+        : `비교 후보 수집 실패: ${search.error || search.status}`
+    );
+  }
+  const bestCandidate = ranked.find(c => ProductMatching.isUsableMatch(c.matchLevel)) || null;
+  return {
+    search: {
+      status: search.status,
+      query: search.query,
+      error: search.error || null,
+      fetchedAt: search.fetchedAt,
+      provider: 'naver_shopping'
+    },
+    candidates: ranked.slice(0, MAX_STORED_CANDIDATES),
+    bestCandidate,
+    automation
   };
 }
 
@@ -368,7 +424,101 @@ function buildPriceCollectionSummary(ctx) {
   if (ctx.referencePrice) parts.push(`참고가 ${formatPriceKr(ctx.referencePrice)}`);
   if (ctx.lowest) parts.push(`수집 최저 ${formatPriceKr(ctx.lowest)}`);
   if (ctx.marketplace?.name) parts.push(`판매처 추정: ${ctx.marketplace.name}`);
+  if (ctx.automation && ctx.automation.candidateCount) {
+    parts.push(`비교 후보 ${ctx.automation.candidateCount}건 중 동일 상품 ${ctx.automation.usableCount}건`);
+  }
   return parts.join(' · ') || '가격 데이터 수집됨 (수동 보완 필요)';
+}
+
+/**
+ * 가격·링크 근거 검증 — 수집된 데이터에 없는 가격·URL은 사용하지 않는다
+ */
+function collectAllowedValues(requestData, priceData) {
+  const prices = new Set();
+  const links = new Set();
+  const addPrice = (v) => { const n = parsePriceNumber(v); if (n) prices.add(n); };
+  const addLink = (v) => { const s = String(v || '').trim(); if (/^https?:\/\//i.test(s)) links.add(s); };
+
+  addPrice(priceData.requestedPrice);
+  addPrice(priceData.referencePrice);
+  addPrice(priceData.lowestPrice);
+  addLink(priceData.referenceUrl);
+  addLink(priceData.link);
+  addLink(requestData.url);
+  (Array.isArray(requestData.urls) ? requestData.urls : []).forEach(addLink);
+  (priceData.sources || []).forEach((s) => { addPrice(s.detectedPrice); addLink(s.url); });
+  (priceData.candidates || [])
+    .filter((c) => ProductMatching.isUsableMatch(c.matchLevel))
+    .forEach((c) => { addPrice(c.price); addLink(c.link); });
+  return { prices, links };
+}
+
+function groundDraft(draft, requestData, priceData) {
+  const { prices, links } = collectAllowedValues(requestData, priceData);
+  const warnings = [];
+  const fallbackPrice = parsePriceNumber(priceData.lowestPrice);
+  const best = priceData.bestCandidate;
+  const fallbackLink = priceData.adminProvided
+    ? (priceData.link || priceData.referenceUrl || '')
+    : (best && best.link) || priceData.referenceUrl || requestData.url || '';
+
+  const draftPrice = parsePriceNumber(draft.price);
+  if (draftPrice && !prices.has(draftPrice)) {
+    warnings.push(`AI가 제시한 가격(${formatPriceKr(draftPrice)})이 수집 데이터에 없어 ${formatPriceKr(fallbackPrice) || '빈 값'}으로 교체`);
+    draft.price = formatPriceKr(fallbackPrice);
+  } else if (!draftPrice && fallbackPrice) {
+    draft.price = formatPriceKr(fallbackPrice);
+  }
+
+  draft.priceAnalysis = draft.priceAnalysis || {};
+  const analysisLowest = parsePriceNumber(draft.priceAnalysis.lowestPrice);
+  if (analysisLowest && !prices.has(analysisLowest)) {
+    draft.priceAnalysis.lowestPrice = draft.price;
+  }
+
+  const draftLink = String(draft.link || '').trim();
+  if (draftLink && !links.has(draftLink)) {
+    warnings.push('AI가 제시한 링크가 수집 데이터에 없어 확인된 링크로 교체');
+    draft.link = fallbackLink;
+  } else if (!draftLink) {
+    draft.link = fallbackLink;
+  }
+
+  draft.grounding = { checkedAt: new Date().toISOString(), warnings };
+  return draft;
+}
+
+function buildComparisonEvidence(priceData) {
+  const lines = [];
+  if (priceData.collectedAt) {
+    lines.push('확인일시: ' + new Date(priceData.collectedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }));
+  }
+  const auto = priceData.automation;
+  if (auto && auto.candidateCount) {
+    lines.push(`비교 범위: 네이버 쇼핑 판매처 ${auto.candidateCount}곳 확인, 동일 모델·옵션 ${auto.usableCount}곳`);
+  }
+  const excluded = (priceData.candidates || []).filter((c) => c.matchLevel === 'excluded');
+  const cheaperExcluded = excluded
+    .filter((c) => priceData.lowestPrice && c.price < priceData.lowestPrice)
+    .slice(0, 2);
+  cheaperExcluded.forEach((c) => {
+    lines.push(`제외: ${c.mallName || '판매처'} ${formatPriceKr(c.price)} — ${(c.reasons || [])[0] || '동일 상품 아님'}`);
+  });
+  return lines;
+}
+
+function slimPriceDataForPrompt(priceData) {
+  const candidates = (priceData.candidates || []).slice(0, MAX_PROMPT_CANDIDATES).map((c) => ({
+    title: c.title,
+    price: c.price,
+    mallName: c.mallName,
+    link: c.link,
+    matchLevel: c.matchLevel,
+    reasons: c.reasons
+  }));
+  return Object.assign({}, priceData, { candidates, sources: (priceData.sources || []).map((s) => ({
+    url: s.url, title: s.title, detectedPrice: s.detectedPrice, marketplace: s.marketplace, fetchBlocked: s.fetchBlocked
+  })) });
 }
 
 /**
@@ -391,12 +541,18 @@ function generateRuleBasedDraft(requestData, priceData) {
 
   const trend = priceData.trend || (verdict === 'buy' ? 'down' : verdict === 'skip' ? 'up' : 'stable');
   const verifiedPrice = formatPriceKr(lowest || reference || requested || '');
-  const purchaseLink = adminProvided
+  const best = priceData.bestCandidate;
+  const bestIsLowest = !adminProvided && best && lowest && best.price === lowest;
+  let purchaseLink = adminProvided
     ? (priceData.link || priceData.referenceUrl || requestData.url || '')
     : (priceData.referenceUrl || requestData.url || '');
-  const sellerLabel = adminProvided && priceData.sellerName
+  let sellerLabel = adminProvided && priceData.sellerName
     ? priceData.sellerName
     : (marketplace?.name ? `${marketplace.name} / PriceHunter 검증` : 'PriceHunter 검증');
+  if (bestIsLowest) {
+    purchaseLink = best.link;
+    sellerLabel = best.mallName || sellerLabel;
+  }
 
   const base = normalizeDraft({
     reportVersion: 'v2',
@@ -446,7 +602,9 @@ function buildAiPrompt(requestData, priceData) {
 - 의뢰가: ${priceData.requestedPrice ? formatPriceKr(priceData.requestedPrice) : '(없음)'}
 
 ## 수집된 가격 데이터
-${JSON.stringify(priceData, null, 2)}
+candidates는 다른 판매처 비교 후보이며 matchLevel로 동일 상품 여부가 판별되어 있습니다.
+(exact=모델명 일치, likely=부분 일치, uncertain=판단 불가, excluded=옵션·구성 상이 또는 중고·액세서리)
+${JSON.stringify(slimPriceDataForPrompt(priceData), null, 2)}
 
 ## 출력 규칙
 1. 반드시 유효한 JSON만 출력 (마크다운 코드블록 금지)
@@ -454,11 +612,13 @@ ${JSON.stringify(priceData, null, 2)}
 3. verdict는 buy/hold/skip 중 하나
 4. confidence, timingScore, valueScore, trustScore는 0~100 정수
 5. summary는 간단한 HTML(p, strong, ul, li) 사용 가능
-6. link는 참고 URL 또는 추천 구매처 URL
-7. price 필드는 최종 추천 최저가 (예: "89,000원")
-8. 한국어로 작성
-9. 확실하지 않으면 hold + confidence 낮게
-10. 명품(명품백·시계·주얼리) 의뢰로 보이면 verdict=skip, evidenceNotes에 명품 제외 안내`;
+6. price와 link는 위 데이터에 실제로 있는 값만 그대로 사용. 새로운 가격·URL을 만들거나 추정하지 말 것
+7. 추천 구매처는 matchLevel이 exact 또는 likely인 후보, 또는 고객이 보낸 링크 중에서만 선택
+8. excluded 후보가 더 싸더라도 추천하지 말고, 왜 제외했는지 summary에 짧게 설명
+9. 더 나은 구매처가 없으면 고객이 보낸 상품을 지금 구매해도 괜찮은지 솔직하게 판단
+10. 한국어로 작성
+11. 확실하지 않으면 hold + confidence 낮게
+12. 명품(명품백·시계·주얼리) 의뢰로 보이면 verdict=skip, evidenceNotes에 명품 제외 안내`;
 }
 
 async function callOpenAiDraft(requestData, priceData) {
@@ -520,6 +680,8 @@ async function generateDraft(requestData, priceData, options) {
     draft = generateRuleBasedDraft(requestData, priceData);
   }
 
+  draft = groundDraft(draft, requestData, priceData);
+
   draft = ReportPresets.enrichDraft(draft, {
     productName: requestData.name || requestData.productName,
     lowestPrice: parsePriceNumber(draft.price) || priceData.lowestPrice,
@@ -529,6 +691,12 @@ async function generateDraft(requestData, priceData, options) {
     description: requestData.description || requestData.desc,
     priceSummary: priceData.summary
   });
+
+  const evidence = buildComparisonEvidence(priceData);
+  if (evidence.length) {
+    draft.evidenceNotes = [draft.evidenceNotes, ...evidence].filter(Boolean).join('\n');
+  }
+  if (priceData.automation) draft.automation = priceData.automation;
 
   return { draft, mode, pipelineMeta: { mode, generatedAt: new Date().toISOString() } };
 }
@@ -625,7 +793,7 @@ async function quickScan(input, options) {
     price: detectedPrice
   };
 
-  const priceData = await collectPrices(requestData);
+  const priceData = await collectPrices(requestData, { searchCandidates: false });
   const { draft, mode } = await generateDraft(requestData, priceData, {
     skipAi: options.skipAi !== false
   });
@@ -695,6 +863,9 @@ module.exports = {
   generateRuleBasedDraft,
   runAnalysisPipeline,
   normalizeDraft,
+  groundDraft,
+  buildComparison,
+  buildComparisonEvidence,
   quickScan,
   VERDICT_LABELS
 };

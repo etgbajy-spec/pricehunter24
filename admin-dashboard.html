@@ -6478,7 +6478,16 @@ ${!hasFirebaseDomains ? '⚠️ Firebase 도메인이 CSP에 포함되지 않았
                         <!-- ① 검색 결과 (직접 입력) -->
                         <div id="admin-ws-panel-basics" class="bg-emerald-50/80 rounded-xl border border-emerald-200 p-5 mb-4">
                             <div class="font-bold text-emerald-900 mb-1">✏️ 검색 결과 — 먼저 직접 입력</div>
-                            <p class="text-xs text-emerald-800 mb-4">고객 의뢰와 별도로, 직접 확인한 최저가·링크를 입력하세요. AI 리포트는 이 정보를 바탕으로 생성됩니다.</p>
+                            <p class="text-xs text-emerald-800 mb-4">비교 후보를 자동 수집해 고르거나, 직접 확인한 최저가·링크를 입력하세요. AI 리포트는 이 정보를 바탕으로 생성됩니다.</p>
+                            <div class="mb-4 p-4 bg-white rounded-lg border border-emerald-200">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                    <div class="font-semibold text-emerald-900 text-sm">🔍 비교 후보 자동 수집</div>
+                                    <button type="button" id="admin-btn-collect-candidates" class="px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition text-sm">후보 수집</button>
+                                </div>
+                                <p class="text-xs text-gray-500">네이버 쇼핑에서 같은 상품을 찾아 모델·옵션 일치 여부를 판별합니다. 「선택」을 누르면 아래 칸이 채워집니다.</p>
+                                <div id="admin-candidate-status" class="hidden text-xs mt-3 p-3 rounded-lg"></div>
+                                <div id="admin-candidate-list" class="hidden mt-3 space-y-2 max-h-96 overflow-y-auto"></div>
+                            </div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
                                     <label class="block text-gray-700 text-sm font-semibold mb-1" for="admin-requested-price-display">고객 의뢰가</label>

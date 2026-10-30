@@ -7,7 +7,21 @@
   var currentRequest = null;
   var lastPriceData = null;
   var lastPipelineDraft = null;
+  var lastCandidateData = null;
   var activeTab = 'basics';
+
+  var MATCH_BADGES = {
+    exact: { label: '모델 일치', cls: 'bg-emerald-100 text-emerald-800' },
+    likely: { label: '부분 일치', cls: 'bg-sky-100 text-sky-800' },
+    uncertain: { label: '확인 필요', cls: 'bg-amber-100 text-amber-800' },
+    excluded: { label: '제외', cls: 'bg-gray-200 text-gray-600' }
+  };
+
+  var CONFIDENCE_LABELS = {
+    high: { label: '확신도 높음 — 검수 후 바로 발송 가능', cls: 'bg-emerald-50 text-emerald-800' },
+    medium: { label: '확신도 보통 — 옵션 확인 필요', cls: 'bg-sky-50 text-sky-800' },
+    low: { label: '확신도 낮음 — 직접 확인 필요', cls: 'bg-amber-50 text-amber-800' }
+  };
 
   function formatRequestedPriceDisplay(val) {
     if (val == null || val === '') return '';
@@ -120,7 +134,7 @@
       setPipelineMsg('이전 실행 오류: ' + (job.error || '알 수 없음'), 'err');
     } else {
       setPipelineStatus('대기', 'bg-gray-200 text-gray-600');
-      setPipelineMsg('① 검색 결과 탭에서 최저가·링크를 입력한 뒤 「AI 리포트 생성」을 눌러주세요.', 'info');
+      setPipelineMsg('① 「후보 수집」으로 비교 후보를 고르거나 최저가·링크를 입력한 뒤 「AI 리포트 생성」을 눌러주세요.', 'info');
     }
   }
 
@@ -213,7 +227,7 @@
     var requested = adminFormVal('admin-requested-price') || adminFormVal('admin-requested-price-display');
     var origin = adminFormVal('admin-origin');
     var link = adminFormVal('admin-link');
-    return {
+    var data = {
       lowestPrice: parsePriceNum(found) || found,
       requestedPrice: parsePriceNum(requested) || requested,
       referencePrice: parsePriceNum(found) || found,
@@ -224,6 +238,184 @@
       sellerName: origin,
       productName: currentRequest && (currentRequest.name || currentRequest.productName)
     };
+    if (lastCandidateData) {
+      data.collectedAt = lastCandidateData.collectedAt;
+      data.candidates = lastCandidateData.candidates || [];
+      data.automation = lastCandidateData.automation || null;
+      data.candidateSearch = lastCandidateData.candidateSearch || null;
+    }
+    return data;
+  }
+
+  function setCandidateStatus(text, cls) {
+    var el = document.getElementById('admin-candidate-status');
+    if (!el) return;
+    el.className = 'text-xs mt-3 p-3 rounded-lg ' + (cls || 'bg-gray-50 text-gray-700');
+    el.textContent = '';
+    String(text || '').split('\n').forEach(function (line, i) {
+      if (i) el.appendChild(document.createElement('br'));
+      el.appendChild(document.createTextNode(line));
+    });
+    el.classList.remove('hidden');
+  }
+
+  function resetCandidates() {
+    lastCandidateData = null;
+    document.getElementById('admin-candidate-status')?.classList.add('hidden');
+    var list = document.getElementById('admin-candidate-list');
+    if (list) {
+      list.innerHTML = '';
+      list.classList.add('hidden');
+    }
+  }
+
+  function buildCandidateRow(candidate, index, requestedPrice) {
+    var badge = MATCH_BADGES[candidate.matchLevel] || MATCH_BADGES.uncertain;
+    var row = document.createElement('div');
+    row.className = 'flex flex-wrap items-start justify-between gap-3 p-3 rounded-lg border ' +
+      (candidate.matchLevel === 'excluded' ? 'border-gray-200 bg-gray-50 opacity-70' : 'border-emerald-100 bg-white');
+
+    var info = document.createElement('div');
+    info.className = 'min-w-0 flex-1';
+
+    var head = document.createElement('div');
+    head.className = 'flex flex-wrap items-center gap-2 mb-1';
+    var badgeEl = document.createElement('span');
+    badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold ' + badge.cls;
+    badgeEl.textContent = badge.label;
+    var priceEl = document.createElement('span');
+    priceEl.className = 'font-bold text-gray-900 text-sm';
+    priceEl.textContent = formatRequestedPriceDisplay(candidate.price);
+    var mallEl = document.createElement('span');
+    mallEl.className = 'text-xs text-gray-500';
+    mallEl.textContent = candidate.mallName || '';
+    head.appendChild(badgeEl);
+    head.appendChild(priceEl);
+    head.appendChild(mallEl);
+    if (requestedPrice && candidate.price) {
+      var diff = candidate.price - requestedPrice;
+      var diffEl = document.createElement('span');
+      diffEl.className = 'text-xs font-semibold ' + (diff < 0 ? 'text-emerald-600' : 'text-gray-400');
+      diffEl.textContent = diff < 0
+        ? '의뢰가보다 ' + formatRequestedPriceDisplay(-diff) + ' 저렴'
+        : diff === 0 ? '의뢰가와 동일' : '의뢰가보다 ' + formatRequestedPriceDisplay(diff) + ' 비쌈';
+      head.appendChild(diffEl);
+    }
+
+    var titleEl = document.createElement('div');
+    titleEl.className = 'text-xs text-gray-800 break-words';
+    titleEl.textContent = candidate.title || '';
+    var reasonEl = document.createElement('div');
+    reasonEl.className = 'text-[11px] text-gray-500 mt-1';
+    reasonEl.textContent = (candidate.reasons || []).join(' · ');
+
+    info.appendChild(head);
+    info.appendChild(titleEl);
+    info.appendChild(reasonEl);
+
+    var actions = document.createElement('div');
+    actions.className = 'flex gap-2 shrink-0';
+    if (/^https?:\/\//i.test(candidate.link || '')) {
+      var open = document.createElement('a');
+      open.href = candidate.link;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.className = 'px-3 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200';
+      open.textContent = '열기';
+      actions.appendChild(open);
+    }
+    if (candidate.matchLevel !== 'excluded') {
+      var pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'px-3 py-1.5 text-xs font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700';
+      pick.textContent = '선택';
+      pick.addEventListener('click', function () { selectCandidate(index); });
+      actions.appendChild(pick);
+    }
+
+    row.appendChild(info);
+    row.appendChild(actions);
+    return row;
+  }
+
+  function renderCandidates(priceData) {
+    var list = document.getElementById('admin-candidate-list');
+    var search = priceData.candidateSearch || {};
+    var auto = priceData.automation || {};
+    var candidates = priceData.candidates || [];
+
+    if (search.status === 'not_configured') {
+      setCandidateStatus('네이버 쇼핑 API 키가 설정되지 않았습니다.\n서버 환경변수 NAVER_CLIENT_ID · NAVER_CLIENT_SECRET을 등록하세요.', 'bg-amber-50 text-amber-800');
+    } else if (search.status && search.status !== 'ok') {
+      setCandidateStatus('후보 수집 실패: ' + (search.error || search.status), 'bg-red-50 text-red-700');
+    } else {
+      var conf = CONFIDENCE_LABELS[auto.confidence] || CONFIDENCE_LABELS.low;
+      var lines = [
+        '검색어 「' + (search.query || '') + '」 · 후보 ' + (auto.candidateCount || 0) + '건 중 동일 상품 ' +
+          (auto.usableCount || 0) + '건 (모델 일치 ' + (auto.exactCount || 0) + '건, 제외 ' + (auto.excludedCount || 0) + '건)',
+        conf.label
+      ].concat(auto.reasons || []);
+      setCandidateStatus(lines.join('\n'), conf.cls);
+    }
+
+    if (!list) return;
+    list.innerHTML = '';
+    if (!candidates.length) {
+      list.classList.add('hidden');
+      return;
+    }
+    var requested = parsePriceNum(priceData.requestedPrice);
+    candidates.forEach(function (c, i) {
+      list.appendChild(buildCandidateRow(c, i, requested));
+    });
+    list.classList.remove('hidden');
+  }
+
+  function selectCandidate(index) {
+    var c = lastCandidateData && lastCandidateData.candidates && lastCandidateData.candidates[index];
+    if (!c) return;
+    if (c.matchLevel === 'uncertain' &&
+        !confirm('동일 상품인지 확인되지 않은 후보입니다.\n상품 페이지에서 모델·옵션을 직접 확인하셨나요?')) {
+      return;
+    }
+    function set(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+    set('admin-price', formatRequestedPriceDisplay(c.price));
+    set('admin-origin', c.mallName || '');
+    set('admin-link', c.link || '');
+    syncHiddenPriceFields();
+    syncReportToCustomerForm(global.PurchaseReport ? PurchaseReport.collectFromAdminForm() : {});
+    setPipelineMsg('✅ 후보를 선택했습니다: ' + escapeText(c.mallName || '') + ' ' + formatRequestedPriceDisplay(c.price) +
+      ' — 「AI 리포트 생성」을 눌러주세요.', 'ok');
+  }
+
+  function escapeText(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  async function handleCollectCandidates() {
+    if (!currentRequest) return;
+    if (!ensureApiKeyBeforePipeline()) return;
+    var btn = document.getElementById('admin-btn-collect-candidates');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '수집 중…';
+    }
+    setCandidateStatus('네이버 쇼핑에서 비교 후보를 수집하고 동일 상품을 판별하는 중… (5~15초)', 'bg-sky-50 text-sky-800');
+    try {
+      var res = await AnalysisPipelineClient.collectPricesOnly(requestForPipeline(currentRequest));
+      lastCandidateData = res.priceData || null;
+      if (lastCandidateData) renderCandidates(lastCandidateData);
+    } catch (e) {
+      setCandidateStatus('후보 수집 실패: ' + (e && e.message ? e.message : String(e)), 'bg-red-50 text-red-700');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '후보 수집';
+      }
+    }
   }
 
   function getBasicsSnapshot() {
@@ -354,7 +546,13 @@
       AnalysisPipelineClient.saveDraft(reqNum, result.draft, { mode: result.mode, priceData: lastPriceData });
 
       setPipelineStatus('완료', 'bg-green-500 text-white');
-      setPipelineMsg('✅ AI 리포트가 생성되었습니다. ② AI 리포트 탭에서 검수 후 저장하세요.', 'ok');
+      var groundingWarnings = (result.draft && result.draft.grounding && result.draft.grounding.warnings) || [];
+      if (groundingWarnings.length) {
+        setPipelineMsg('⚠️ AI 초안의 가격·링크 일부를 수집 데이터 기준으로 교체했습니다.<br>' +
+          groundingWarnings.map(escapeText).join('<br>') + '<br>② AI 리포트 탭에서 꼭 검수하세요.', 'err');
+      } else {
+        setPipelineMsg('✅ AI 리포트가 생성되었습니다. ② AI 리포트 탭에서 검수 후 저장하세요.', 'ok');
+      }
       showDraftPreview(result.draft, lastPriceData, result.mode);
       switchWorkspaceTab('report');
       refreshApiKeyUi(false);
@@ -494,6 +692,7 @@
     currentRequest = request;
     lastPriceData = null;
     lastPipelineDraft = null;
+    resetCandidates();
     refreshApiKeyUi(false);
     loadReportForm(request);
     loadPipelineState(request);
@@ -503,13 +702,14 @@
       setPipelineMsg('⚠️ API 키 저장 후, ① 검색 결과를 입력하고 AI 리포트를 생성하세요.', 'info');
       return;
     }
-    setPipelineMsg('① 고객 의뢰가를 확인하고, 확인한 최저가·구매 링크를 입력한 뒤 AI 리포트를 생성하세요.', 'info');
+    setPipelineMsg('① 「후보 수집」으로 비교 후보를 고르거나 최저가·구매 링크를 직접 입력한 뒤 AI 리포트를 생성하세요.', 'info');
   }
 
   function bindEvents() {
     document.getElementById('admin-ws-tab-basics')?.addEventListener('click', function () { switchWorkspaceTab('basics'); });
     document.getElementById('admin-ws-tab-report')?.addEventListener('click', function () { switchWorkspaceTab('report'); });
     document.getElementById('admin-ws-tab-notify')?.addEventListener('click', function () { switchWorkspaceTab('notify'); });
+    document.getElementById('admin-btn-collect-candidates')?.addEventListener('click', handleCollectCandidates);
     document.getElementById('admin-btn-generate-report')?.addEventListener('click', handleGenerateAiReport);
     document.getElementById('admin-btn-regenerate-report')?.addEventListener('click', handleGenerateAiReport);
     document.getElementById('admin-btn-apply-draft')?.addEventListener('click', handleApplyDraft);
