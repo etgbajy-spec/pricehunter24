@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="url-safety.js"></script>
+  <script src="share-text-parse.js"></script>
   <script src="request-url-prefill.js"></script>
   <script src="request-form-validate.js"></script>
   <script src="auth-return.js"></script>
@@ -102,11 +103,12 @@
             </label>
             <div class="flex items-center gap-2 rounded-xl border-2 border-gray-200 bg-gray-50 px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition">
               <span aria-hidden="true">🔗</span>
-              <input type="url" id="productUrl" name="url" required autocomplete="off"
+              <input type="text" inputmode="url" id="productUrl" name="url" required autocomplete="off"
                 placeholder="쇼핑몰 상품 링크를 붙여넣어 주세요"
                 class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base py-1.5 min-w-0" />
             </div>
             <p class="text-xs text-gray-500 mt-1.5">쿠팡 · 네이버 · 11번가 · G마켓 · 해외몰 링크 가능</p>
+            <p class="text-xs text-emerald-700 mt-0.5">💡 쇼핑 앱의 <strong>공유하기 → 복사</strong> 문구를 통째로 붙여넣으면 상품명까지 채워져요</p>
           </div>
 
           <div id="scan-preview" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
@@ -329,7 +331,8 @@
           var data = await res.json().catch(function () { return {}; });
           if (urlInput.value.trim() !== url) return;
           if (!res.ok || !data.ok || !data.scan) {
-            showScan('링크를 받았어요', data.error || '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+            if (data.error) showScan('링크를 확인해 주세요', data.error);
+            else if (!nameInput.value.trim()) askForName('');
             return;
           }
           var scan = data.scan;
@@ -341,26 +344,76 @@
               ? RequestUrlPrefill.formatDisplayPrice(scan.detectedPrice)
               : String(Math.round(scan.detectedPrice));
           }
+          var mall = scan.marketplace && scan.marketplace.name;
+          var knownName = name || nameInput.value.trim();
           var parts = [];
-          if (scan.marketplace && scan.marketplace.name) parts.push(scan.marketplace.name);
-          if (name) parts.push(name);
+          if (mall) parts.push(mall);
+          if (knownName) parts.push(knownName);
           if (scan.detectedPrice) parts.push(formatWon(scan.detectedPrice));
-          if (name || scan.detectedPrice) {
+          if (knownName || scan.detectedPrice) {
             showScan('✓ 상품을 확인했어요', parts.join(' · ') + ' — 이 상품과 같은 모델·옵션으로 비교합니다.');
           } else {
-            showScan('링크를 받았어요', (parts[0] ? parts[0] + ' · ' : '') + '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+            askForName(mall);
           }
         } catch (e) {
-          showScan('링크를 받았어요', '상품명을 적어주시면 더 정확하게 확인할 수 있어요.');
+          if (!nameInput.value.trim()) askForName('');
         }
       }
+
+      function askForName(mall) {
+        showScan(
+          (mall ? mall + '은(는) ' : '이 쇼핑몰은 ') + '보안 정책 때문에 상품명을 자동으로 읽을 수 없어요',
+          '상품 페이지에서 상품명만 복사해 아래 칸에 붙여넣어 주세요. 쇼핑 앱이라면 「공유하기 → 복사」 문구를 링크 칸에 통째로 붙여넣어도 돼요.'
+        );
+        nameInput.classList.add('border-amber-400', 'ring-2', 'ring-amber-100');
+        var active = document.activeElement;
+        if (!active || active === document.body || active === urlInput) nameInput.focus();
+      }
+
+      nameInput.addEventListener('input', function () {
+        if (nameInput.value.trim()) nameInput.classList.remove('border-amber-400', 'ring-2', 'ring-amber-100');
+      });
+
+      // 쇼핑 앱 공유 문구: "[G마켓] 상품명 249,000원 https://..." → 링크·상품명·가격 분리
+      function applySharedText(text) {
+        if (!window.ShareTextParse) return false;
+        var parsed = ShareTextParse.parse(text);
+        if (!parsed.url || !parsed.hasExtraText) return false;
+        urlInput.value = parsed.url;
+        if (parsed.name && (!nameInput.value.trim() || badNameRe.test(nameInput.value.trim()))) {
+          nameInput.value = parsed.name;
+          nameInput.classList.remove('border-amber-400', 'ring-2', 'ring-amber-100');
+        }
+        if (parsed.price && !priceInput.value.trim()) {
+          priceInput.value = window.RequestUrlPrefill && RequestUrlPrefill.formatDisplayPrice
+            ? RequestUrlPrefill.formatDisplayPrice(parsed.price)
+            : String(parsed.price);
+        }
+        if (parsed.name) {
+          showScan('✓ 공유 문구에서 상품명을 가져왔어요', parsed.name + ' — 틀린 곳이 있으면 아래에서 고쳐 주세요.');
+        }
+        return true;
+      }
+
+      urlInput.addEventListener('paste', function (e) {
+        var text = e.clipboardData && e.clipboardData.getData('text');
+        if (text && applySharedText(text)) {
+          e.preventDefault();
+          lastScannedUrl = '';
+          setTimeout(runQuickScan, 50);
+        }
+      });
 
       var scanTimer = null;
       function scheduleScan() {
         clearTimeout(scanTimer);
         scanTimer = setTimeout(runQuickScan, 600);
       }
-      urlInput.addEventListener('input', scheduleScan);
+      urlInput.addEventListener('input', function () {
+        var v = urlInput.value;
+        if (!/^\s*https?:\/\//i.test(v) && /https?:\/\//i.test(v)) applySharedText(v);
+        scheduleScan();
+      });
       urlInput.addEventListener('paste', function () { setTimeout(runQuickScan, 50); });
       if (urlInput.value.trim() && params.get('from') !== 'extension' && !resumeDraft) runQuickScan();
 

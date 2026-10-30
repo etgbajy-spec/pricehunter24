@@ -17,6 +17,8 @@ const LinkRequest = require('../link-request-core');
 const ResultView = require('../result-view-core');
 const CustomerEmail = require('../customer-notify-email');
 const Alimtalk = require('../kakao-alimtalk');
+const ShareTextParse = require('../share-text-parse');
+const { validateProductLinkUrl } = require('../url-safety');
 
 let passed = 0;
 let failed = 0;
@@ -126,7 +128,40 @@ function loadAuthReturn(search, storage) {
   const deps = createDeps(db, sent);
   let firstResult = null;
 
-  console.log('① 링크 제출 → 로그인 전');
+  console.log('⓪ 쇼핑 앱 공유 문구 붙여넣기');
+
+  await test('G마켓 공유 문구 → 링크·상품명·가격 분리', () => {
+    const r = ShareTextParse.parse('[G마켓] 삼성전자 갤럭시 버즈3 프로 249,000원 https://item.gmarket.co.kr/Item?goodscode=4464727804');
+    assert.strictEqual(r.url, 'https://item.gmarket.co.kr/Item?goodscode=4464727804');
+    assert.strictEqual(r.name, '삼성전자 갤럭시 버즈3 프로');
+    assert.strictEqual(r.price, 249000);
+  });
+
+  await test('쿠팡 여러 줄 공유 문구 → 홍보 문구 제거', () => {
+    const r = ShareTextParse.parse('쿠팡을 추천합니다!\n소니 WH-1000XM5 블랙\nhttps://link.coupang.com/a/bXyZ12');
+    assert.strictEqual(r.url, 'https://link.coupang.com/a/bXyZ12');
+    assert.strictEqual(r.name, '소니 WH-1000XM5 블랙');
+  });
+
+  await test('네이버 단축 링크 공유 문구 → 상품명 + 신뢰 링크', () => {
+    const r = ShareTextParse.parse('로지텍 MX Master 3S - 네이버쇼핑\nhttps://naver.me/x8AbCd');
+    assert.strictEqual(r.name, '로지텍 MX Master 3S');
+    assert.strictEqual(validateProductLinkUrl(r.url).flagged, false);
+  });
+
+  await test('링크만 붙여넣으면 상품명은 건드리지 않음', () => {
+    const r = ShareTextParse.parse('https://www.coupang.com/vp/products/1');
+    assert.strictEqual(r.hasExtraText, false);
+    assert.strictEqual(r.name, '');
+  });
+
+  await test('쇼핑몰 이름만 있으면 상품명으로 쓰지 않음, 링크 끝 괄호 제거', () => {
+    const r = ShareTextParse.parse('[쿠팡] 쿠팡 (https://www.coupang.com/vp/products/1)');
+    assert.strictEqual(r.name, '');
+    assert.strictEqual(r.url, 'https://www.coupang.com/vp/products/1');
+  });
+
+  console.log('\n① 링크 제출 → 로그인 전');
 
   await test('로그인 없이 제출하면 401 (AUTH_REQUIRED)', async () => {
     const r = await LinkRequest.createLinkRequest(deps, { user: {}, body: PRODUCT_BODY });

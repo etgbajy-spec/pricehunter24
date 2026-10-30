@@ -64,7 +64,10 @@
     'ably.com',
     'zigzag.kr',
     'kakao.com',
-    'store.kakao.com'
+    'store.kakao.com',
+    'naver.me',
+    'amzn.to',
+    'a.co'
   ];
 
   function normalizeInput(raw) {
