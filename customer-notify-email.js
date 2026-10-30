@@ -10,7 +10,9 @@ const EMAILJS_SITE_URL = process.env.SITE_URL || 'https://pricehunt24.com';
 
 const VERDICT_LABELS = {
   buy: '구매 추천',
-  hold: '보류 (관망)',
+  check: '조건 확인 후 구매 추천',
+  switch: '다른 구매처 추천',
+  hold: '현재 구매 보류',
   skip: '구매 비추천'
 };
 

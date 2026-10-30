@@ -564,7 +564,13 @@
     }
   }
 
+  function hasAdminLogin() {
+    return !!(global.AnalysisPipelineClient && AnalysisPipelineClient.hasAdminLogin && AnalysisPipelineClient.hasAdminLogin());
+  }
+
   function refreshApiKeyUi(invalid) {
+    var bar = document.getElementById('admin-api-key-bar');
+    if (bar) bar.classList.toggle('hidden', hasAdminLogin());
     var input = document.getElementById('admin-api-key-input');
     var statusEl = document.getElementById('admin-api-key-status');
     var errorEl = document.getElementById('admin-api-key-error');
@@ -657,6 +663,7 @@
   }
 
   function ensureApiKeyBeforePipeline() {
+    if (hasAdminLogin()) return true;
     var key = global.AnalysisPipelineClient ? AnalysisPipelineClient.getAdminApiKey() : '';
     if (key) return true;
     refreshApiKeyUi(false);
@@ -688,6 +695,39 @@
     switchWorkspaceTab('report');
   }
 
+  /**
+   * 접수 직후 서버가 만들어 둔 사전 분석(autoAnalysis)을 화면에 바로 반영
+   * @returns {boolean} 반영했으면 true
+   */
+  function applyAutoAnalysis(request) {
+    var auto = request && request.autoAnalysis;
+    if (!auto || auto.status !== 'ready' || !auto.priceData) return false;
+
+    lastCandidateData = auto.priceData;
+    renderCandidates(auto.priceData);
+
+    var best = auto.priceData.bestCandidate;
+    var confidence = auto.priceData.automation && auto.priceData.automation.confidence;
+    var basicsEmpty = !adminFormVal('admin-price') && !adminFormVal('admin-link');
+    var hasReport = !!(request.purchaseReport || (request.adminResponse && request.adminResponse.lowestPrice));
+    if (confidence === 'high' && best && basicsEmpty && !hasReport) {
+      var idx = (auto.priceData.candidates || []).findIndex(function (c) { return c.link === best.link; });
+      if (idx >= 0) selectCandidate(idx);
+    }
+
+    if (auto.draft && !lastPipelineDraft) {
+      lastPipelineDraft = auto.draft;
+      lastPriceData = auto.priceData;
+      showDraftPreview(auto.draft, auto.priceData, auto.mode);
+    }
+
+    var when = auto.completedAt ? new Date(auto.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '';
+    setPipelineStatus('사전 분석 완료', 'bg-emerald-500 text-white');
+    setPipelineMsg('⚡ 접수 직후 자동 분석이 준비되어 있습니다' + (when ? ' (' + escapeText(when) + ')' : '') +
+      '. 후보를 확인·선택한 뒤 「AI 리포트 생성」을 누르거나, 「초안 폼에 적용」으로 바로 검수하세요.', 'ok');
+    return true;
+  }
+
   function onModalOpen(request) {
     currentRequest = request;
     lastPriceData = null;
@@ -697,9 +737,10 @@
     loadReportForm(request);
     loadPipelineState(request);
     switchWorkspaceTab('basics');
+    if (applyAutoAnalysis(request)) return;
 
-    if (!global.AnalysisPipelineClient || !AnalysisPipelineClient.getAdminApiKey()) {
-      setPipelineMsg('⚠️ API 키 저장 후, ① 검색 결과를 입력하고 AI 리포트를 생성하세요.', 'info');
+    if (!hasAdminLogin() && (!global.AnalysisPipelineClient || !AnalysisPipelineClient.getAdminApiKey())) {
+      setPipelineMsg('⚠️ 관리자 로그인이 확인되지 않습니다. 다시 로그인하거나 API 키를 저장해 주세요.', 'info');
       return;
     }
     setPipelineMsg('① 「후보 수집」으로 비교 후보를 고르거나 최저가·구매 링크를 직접 입력한 뒤 AI 리포트를 생성하세요.', 'info');

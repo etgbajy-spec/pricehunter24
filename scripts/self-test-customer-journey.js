@@ -18,6 +18,7 @@ const ResultView = require('../result-view-core');
 const CustomerEmail = require('../customer-notify-email');
 const Alimtalk = require('../kakao-alimtalk');
 const ShareTextParse = require('../share-text-parse');
+const PreAnalysis = require('../pre-analysis-core');
 const { validateProductLinkUrl } = require('../url-safety');
 
 let passed = 0;
@@ -64,7 +65,7 @@ function createFakeDb() {
         const docs = [...col(name).entries()]
           .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
           .slice(0, lim || Infinity)
-          .map(([id, d]) => ({ id, data: () => clone(d) }));
+          .map(([id, d]) => ({ id, ref: docRef(name, id), data: () => clone(d) }));
         return { empty: docs.length === 0, docs };
       }
     };
@@ -90,7 +91,8 @@ function createDeps(db, sent) {
     db,
     serverTimestamp: () => 'SERVER_TIMESTAMP',
     notifyAdmin: async (p) => { sent.admin.push(p); },
-    notifyCustomer: async (p) => { sent.customer.push(p); return { success: true }; }
+    notifyCustomer: async (p) => { sent.customer.push(p); return { success: true }; },
+    alimtalkEnabled: true
   };
 }
 
@@ -223,6 +225,8 @@ function loadAuthReturn(search, storage) {
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     assert.ok(/^https:\/\/pricehunt24\.com\/result\.html\?t=[A-Za-z0-9_-]{24,}$/.test(r.body.resultUrl), r.body.resultUrl);
     assert.ok(/^#PH-\d{11}$/.test(r.body.requestNumber));
+    assert.strictEqual(r.body.hasPhone, false);
+    assert.strictEqual(r.body.alimtalkEnabled, true, '번호 입력 칸을 보여줄 조건');
     firstResult = r.body;
   });
 
@@ -256,6 +260,62 @@ function loadAuthReturn(search, storage) {
     assert.ok(email.product_name.includes('최대 24시간'));
   });
 
+  console.log('\n③-1 접수 직후: 카카오톡 알림 번호 · 사전 분석');
+
+  await test('잘못된 번호는 400', async () => {
+    const r = await LinkRequest.saveNotifyPhone({ db }, { user: KAKAO_USER, body: { phone: '0101234', firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.status, 400);
+  });
+
+  await test('다른 사람 의뢰에는 번호를 저장할 수 없음 (404)', async () => {
+    const r = await LinkRequest.saveNotifyPhone({ db }, { user: { uid: 'kakao_other' }, body: { phone: '01012345678', firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.status, 404);
+  });
+
+  await test('번호 저장 → 의뢰·계정에 반영 (완료 알림톡 대상)', async () => {
+    const r = await LinkRequest.saveNotifyPhone({ db }, { user: KAKAO_USER, body: { phone: '01012345678', firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(db.raw('requests').get(firstResult.firebaseDocId).phone, '010-1234-5678');
+    assert.strictEqual(db.raw('users').get('kakao_12345').phone, '010-1234-5678');
+  });
+
+  const stubPipeline = {
+    calls: 0,
+    async collectPrices() {
+      this.calls++;
+      return {
+        collectedAt: '2026-10-30T00:00:00.000Z',
+        lowestPrice: 389000,
+        candidates: [{ title: 'SONY WH-1000XM5', price: 389000, link: 'https://shop.example/a', matchLevel: 'exact', extra: undefined }],
+        bestCandidate: { title: 'SONY WH-1000XM5', price: 389000, link: 'https://shop.example/a', matchLevel: 'exact' },
+        automation: { confidence: 'high', usableCount: 1, candidateCount: 1 }
+      };
+    },
+    async generateDraft() {
+      return { draft: { price: '389,000원', link: 'https://shop.example/a', decision: { verdict: 'switch' } }, mode: 'rule_based' };
+    }
+  };
+
+  await test('사전 분석 → 의뢰 문서에 후보·초안 저장', async () => {
+    const r = await PreAnalysis.runPreAnalysis({ db, pipeline: stubPipeline }, { user: KAKAO_USER, body: { firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.status, 200);
+    const auto = db.raw('requests').get(firstResult.firebaseDocId).autoAnalysis;
+    assert.strictEqual(auto.status, 'ready');
+    assert.strictEqual(auto.priceData.automation.confidence, 'high');
+    assert.strictEqual(auto.draft.decision.verdict, 'switch');
+  });
+
+  await test('사전 분석은 한 번만 실행 (중복 호출 무시)', async () => {
+    const r = await PreAnalysis.runPreAnalysis({ db, pipeline: stubPipeline }, { user: KAKAO_USER, body: { firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.body.skipped, true);
+    assert.strictEqual(stubPipeline.calls, 1);
+  });
+
+  await test('다른 사람 의뢰는 사전 분석 불가 (404)', async () => {
+    const r = await PreAnalysis.runPreAnalysis({ db, pipeline: stubPipeline }, { user: { uid: 'kakao_other' }, body: { firebaseDocId: firstResult.firebaseDocId } });
+    assert.strictEqual(r.status, 404);
+  });
+
   console.log('\n④ 결과 링크 열기 (로그인 없이)');
 
   const token = () => decodeURIComponent(firstResult.resultUrl.split('t=')[1]);
@@ -266,9 +326,15 @@ function loadAuthReturn(search, storage) {
     assert.strictEqual(r.body.result.status, 'in_progress');
     assert.strictEqual(r.body.result.productName, '소니 WH-1000XM5');
     const json = JSON.stringify(r.body);
-    ['customer@example.com', 'kakao_12345', '1.2.3.4', token()].forEach((secret) => {
+    ['customer@example.com', 'kakao_12345', '1.2.3.4', '010-1234-5678', 'autoAnalysis', token()].forEach((secret) => {
       assert.ok(!json.includes(secret), '노출됨: ' + secret);
     });
+  });
+
+  await test('링크를 처음 연 시각 기록, 리포트 확인은 아직 아님', async () => {
+    const doc = db.raw('requests').get(firstResult.firebaseDocId);
+    assert.ok(doc.firstViewedAt > 0);
+    assert.ok(!doc.reportViewedAt);
   });
 
   await test('잘못된 링크 400 / 없는 링크 404', async () => {
@@ -300,6 +366,7 @@ function loadAuthReturn(search, storage) {
     assert.strictEqual(r.body.result.report.decision.verdict, 'buy');
     const json = JSON.stringify(r.body);
     assert.ok(!json.includes('내부용') && !json.includes('내부 메모') && !json.includes('automation'), '내부 정보 노출');
+    assert.ok(db.raw('requests').get(firstResult.firebaseDocId).reportViewedAt > 0, '리포트 확인 시각 기록');
   });
 
   await test('완료 알림 이메일·카카오톡이 결과 링크로 연결', async () => {

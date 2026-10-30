@@ -148,17 +148,34 @@
     };
   }
 
+  function hasAdminLogin() {
+    return !!(global.firebaseAuth && global.firebaseAuth.currentUser);
+  }
+
+  /** 관리자 로그인 토큰 우선, 없으면 저장된 API 키 사용 */
+  async function buildAuthHeaders() {
+    var headers = {};
+    if (hasAdminLogin()) {
+      try {
+        headers.Authorization = 'Bearer ' + await global.firebaseAuth.currentUser.getIdToken();
+      } catch (e) { /* 토큰 갱신 실패 시 API 키로 시도 */ }
+    }
+    var apiKey = getAdminApiKey();
+    if (!headers.Authorization && !apiKey) apiKey = ensureAdminApiKey();
+    if (apiKey) headers['x-admin-api-key'] = apiKey;
+    if (!headers.Authorization && !apiKey) {
+      throw new Error('관리자 로그인이 필요합니다. 관리자 계정으로 다시 로그인해 주세요.');
+    }
+    return headers;
+  }
+
   async function callPipelineApi(endpoint, body, attempt) {
     attempt = attempt || 0;
-    var apiKey = ensureAdminApiKey();
-    if (!apiKey) throw new Error('관리자 API 키가 필요합니다. AI 분석 탭에서 키를 입력·저장해 주세요.');
+    var authHeaders = await buildAuthHeaders();
 
     var res = await fetch(getApiBase() + endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-api-key': apiKey
-      },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
       body: JSON.stringify(body)
     });
 
@@ -166,6 +183,9 @@
     if (!res.ok) {
       var errMsg = data.error || ('API 오류 (' + res.status + ')');
       if (isAuthApiError(res.status, errMsg) && attempt < 1) {
+        if (hasAdminLogin()) {
+          throw new Error('관리자 인증 오류: ' + errMsg + '\n\n관리자 계정으로 다시 로그인해 주세요.');
+        }
         clearAdminApiKey();
         focusAdminApiKeyInput('API 키가 올바르지 않거나 만료되었습니다. 다시 입력해 주세요.');
         throw new Error('관리자 API 키 오류: ' + errMsg + '\n\n아래 입력란에 올바른 키를 입력한 뒤 다시 실행하세요.');
@@ -287,11 +307,10 @@
 
   async function fetchFirebaseRequests(scope, attempt) {
     attempt = attempt || 0;
-    var apiKey = ensureAdminApiKey();
-    if (!apiKey) throw new Error('관리자 API 키가 필요합니다.');
+    var authHeaders = await buildAuthHeaders();
     var qs = scope === 'all' ? '?scope=all' : '';
     var res = await fetch(getApiBase() + '/api/admin/pending-requests' + qs, {
-      headers: { 'x-admin-api-key': apiKey }
+      headers: authHeaders
     });
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) {
@@ -307,6 +326,7 @@
   }
 
   global.AnalysisPipelineClient = {
+    hasAdminLogin: hasAdminLogin,
     getAdminApiKey: getAdminApiKey,
     setAdminApiKey: setAdminApiKey,
     clearAdminApiKey: clearAdminApiKey,

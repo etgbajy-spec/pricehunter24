@@ -1172,21 +1172,24 @@
                 ${request.pointsStatus || isCancelledPaymentStatus(paymentStatus) ? `<span class="inline-block px-2 py-0.5 text-xs rounded-full ${getPointsStatusBadgeClass(request.pointsStatus, paymentStatus)}">적립금: ${escapeHtml(getPointsStatusLabel(request.pointsStatus, paymentStatus))}</span>` : ''}
               </div>
             </div>
-            <div class="ml-4 text-right">
+            <div class="ml-4 text-right flex flex-col items-end gap-2">
               ${requestStatus === '답변완료' ? 
                 '<span class="inline-block px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">답변완료</span>' :
                 requestStatus === '처리중' ?
                 '<span class="inline-block px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full">처리중</span>' :
                 requestStatus === '대기' ?
                 '<span class="inline-block px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded-full">대기</span>' :
-                '<span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">' + requestStatus + '</span>'
+                requestStatus === 'pending' ?
+                '<span class="inline-block px-2 py-1 bg-sky-100 text-sky-800 text-xs rounded-full">확인 중</span>' :
+                '<span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">' + escapeHtml(requestStatus) + '</span>'
               }
+              ${request.resultToken ? `<a href="result.html?t=${encodeURIComponent(request.resultToken)}" data-result-link class="inline-block px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">${requestStatus === '답변완료' ? '결과 보기' : '진행 상황'} →</a>` : ''}
             </div>
           </div>
         `;
         
-        listItem.onclick = () => {
-          // 의뢰 상세보기 모달 표시
+        listItem.onclick = (e) => {
+          if (e.target.closest('[data-result-link]')) return;
           showRequestDetailModal(request);
         };
         
@@ -3757,7 +3760,7 @@
         });
       } else {
         const verdict = responseData.purchaseVerdict;
-        const verdictLabels = { buy: '✅ 구매 추천', hold: '⏸️ 보류 (관망)', skip: '❌ 구매 비추천' };
+        const verdictLabels = { buy: '✅ 구매 추천', check: '🔎 조건 확인 후 구매 추천', switch: '🔀 다른 구매처 추천', hold: '⏸️ 현재 구매 보류', skip: '❌ 구매 비추천' };
         if (verdict && verdictLabels[verdict]) {
           html += `
             <div class="p-4 rounded-lg border-2 border-indigo-200 bg-indigo-50">

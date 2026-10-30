@@ -1551,7 +1551,8 @@ app.post('/api/link-request', paymentLimiter, validateInput, async (req, res) =>
       db: admin.firestore(),
       serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
       notifyAdmin: adminNotifyEmail ? adminNotifyEmail.sendAdminNewRequestEmail : null,
-      notifyCustomer: notificationDispatch ? notificationDispatch.notifyCustomerRequestReceived : null
+      notifyCustomer: notificationDispatch ? notificationDispatch.notifyCustomerRequestReceived : null,
+      alimtalkEnabled: notificationDispatch ? notificationDispatch.getNotificationConfig().alimtalk.configured : false
     }, { user, body: req.body, clientIp: getClientIp(req) });
     if (result.status === 201) {
       writeAuditLog('link_request', user.uid, result.body.requestNumber, { ok: true });
@@ -1562,6 +1563,27 @@ app.post('/api/link-request', paymentLimiter, validateInput, async (req, res) =>
     return res.status(500).json({ error: '의뢰 접수 중 오류가 발생했습니다.' });
   }
 });
+
+const PreAnalysis = require('./pre-analysis-core');
+
+async function handleCustomerAction(req, res, action) {
+  if (!adminInitialized) return res.status(503).json({ error: '서버가 준비되지 않았습니다.' });
+  const user = await LinkRequest.verifyUserFromAuthHeader(admin.auth(), req.headers.authorization);
+  if (!user) return res.status(401).json({ error: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' });
+  try {
+    const result = await action({ db: admin.firestore() }, { user, body: req.body });
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error('❌ 고객 요청 처리 실패:', error);
+    return res.status(500).json({ error: '요청 처리 중 오류가 발생했습니다.' });
+  }
+}
+
+app.post('/api/notify-phone', paymentLimiter, validateInput, (req, res) =>
+  handleCustomerAction(req, res, LinkRequest.saveNotifyPhone));
+
+app.post('/api/pre-analysis', paymentLimiter, validateInput, (req, res) =>
+  handleCustomerAction(req, res, PreAnalysis.runPreAnalysis));
 
 // 결과 전용 링크 (로그인 없이 열람)
 app.get('/api/result', quickScanLimiter, async (req, res) => {

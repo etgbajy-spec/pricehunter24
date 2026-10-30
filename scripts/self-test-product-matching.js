@@ -106,6 +106,44 @@ test('대괄호·홍보 문구 제거', () => {
   assert.strictEqual(ShoppingSearch.buildSearchQuery('[공식] 소니 WH-1000XM5 무료배송 (블랙)'), '소니 WH-1000XM5');
 });
 
+console.log('\n의견 등급 (규칙 기반)');
+
+const exactBest = (price) => ({ price, matchLevel: 'exact', link: 'https://shop.example/a' });
+
+test('같은 모델이 9% 싸게 있으면 → 다른 구매처 추천(switch)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ requestedPrice: 429000, lowestPrice: 389000, bestCandidate: exactBest(389000) }), 'switch');
+});
+
+test('더 싼 후보가 부분 일치뿐이면 → 조건 확인 후 구매(check)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ requestedPrice: 429000, bestCandidate: { price: 389000, matchLevel: 'likely' } }), 'check');
+});
+
+test('고객 가격이 가장 좋으면 → 구매 추천(buy)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ requestedPrice: 389000, bestCandidate: exactBest(399000) }), 'buy');
+});
+
+test('비교 후보가 없으면 → 조건 확인 후 구매(check)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ requestedPrice: 389000 }), 'check');
+});
+
+test('가격 정보가 전혀 없으면 → 보류(hold)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({}), 'hold');
+});
+
+test('본 가격보다 15% 넘게 올랐으면 → 보류(hold)', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ requestedPrice: 100000, referencePrice: 120000, bestCandidate: exactBest(119000) }), 'hold');
+});
+
+test('관리자가 고른 구매처가 더 싸면 switch, 같으면 buy', () => {
+  assert.strictEqual(Pipeline.decideVerdict({ adminProvided: true, requestedPrice: 429000, lowestPrice: 389000 }), 'switch');
+  assert.strictEqual(Pipeline.decideVerdict({ adminProvided: true, requestedPrice: 389000, lowestPrice: 389000, referencePrice: 389000 }), 'buy');
+});
+
+test('AI가 예전 등급(skip)을 내면 보류로 바꿈', () => {
+  const draft = Pipeline.groundDraft({ decision: { verdict: 'skip' }, price: '', link: '' }, { url: 'https://a.example' }, {});
+  assert.strictEqual(draft.decision.verdict, 'hold');
+});
+
 console.log('\n가격·링크 근거 검증');
 
 const priceData = {

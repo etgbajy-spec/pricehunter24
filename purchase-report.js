@@ -9,7 +9,9 @@
 
   var VERDICT_CONFIG = {
     buy: { label: '구매 추천', emoji: '✅', bg: 'bg-emerald-500', light: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800' },
-    hold: { label: '보류 (관망)', emoji: '⏸️', bg: 'bg-amber-500', light: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800' },
+    check: { label: '조건 확인 후 구매 추천', emoji: '🔎', bg: 'bg-sky-500', light: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-800' },
+    switch: { label: '다른 구매처 추천', emoji: '🔀', bg: 'bg-indigo-500', light: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-800' },
+    hold: { label: '현재 구매 보류', emoji: '⏸️', bg: 'bg-amber-500', light: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800' },
     skip: { label: '구매 비추천', emoji: '❌', bg: 'bg-red-500', light: 'bg-red-50', border: 'border-red-200', text: 'text-red-800' }
   };
 
@@ -208,6 +210,12 @@
     if (verdict === 'buy') {
       return { border: 'border-emerald-300', bg: 'from-emerald-50 via-teal-50 to-white', accent: 'text-emerald-700', badge: 'bg-emerald-600' };
     }
+    if (verdict === 'check') {
+      return { border: 'border-sky-300', bg: 'from-sky-50 via-cyan-50 to-white', accent: 'text-sky-800', badge: 'bg-sky-500' };
+    }
+    if (verdict === 'switch') {
+      return { border: 'border-indigo-300', bg: 'from-indigo-50 via-violet-50 to-white', accent: 'text-indigo-800', badge: 'bg-indigo-500' };
+    }
     if (verdict === 'hold') {
       return { border: 'border-amber-300', bg: 'from-amber-50 via-orange-50 to-white', accent: 'text-amber-800', badge: 'bg-amber-500' };
     }
@@ -222,15 +230,33 @@
       return {
         headline: savings > 0
           ? savings.toLocaleString() + '원 더 낮은 조건 확인'
-          : '구매 검토 가능한 조건이 확인되었습니다',
-        sub: 'PriceHunter 검증팀이 확인한 최저가입니다. 아래 리포트의 가격·제품·판매처 항목을 확인한 뒤 구매를 검토해 주세요.',
+          : '지금 구매하셔도 괜찮습니다',
+        sub: savings > 0
+          ? 'PriceHunter가 같은 모델·옵션 기준으로 확인한 조건입니다. 아래 리포트의 가격·제품·판매처 항목을 확인한 뒤 구매해 주세요.'
+          : '같은 모델·옵션 기준으로 확인한 결과, 지금 보고 계신 조건이 합리적입니다. 더 검색하지 않으셔도 됩니다.',
+        verdictIntro: 'PriceHunter 구매 조건 검토 결과'
+      };
+    }
+    if (verdict === 'check') {
+      return {
+        headline: '조건만 확인하면 구매해도 좋습니다',
+        sub: '가격은 합리적인 편입니다. 아래 확인 사항(옵션·구성품·배송)을 한 번 확인한 뒤 구매해 주세요.',
+        verdictIntro: 'PriceHunter 구매 조건 검토 결과'
+      };
+    }
+    if (verdict === 'switch') {
+      return {
+        headline: savings > 0
+          ? '다른 구매처에서 ' + savings.toLocaleString() + '원 더 저렴합니다'
+          : '더 나은 구매처를 찾았습니다',
+        sub: '같은 모델·옵션 기준으로 더 좋은 조건의 판매처를 확인했습니다. 아래 추천 구매처를 확인해 주세요.',
         verdictIntro: 'PriceHunter 구매 조건 검토 결과'
       };
     }
     if (verdict === 'hold') {
       var samePrice = lowest && requested && lowest >= requested;
       return {
-        headline: samePrice ? '현재 최저가 = 의뢰가 (동일)' : '잠시 관망을 권장드립니다',
+        headline: samePrice ? '현재 최저가 = 의뢰가 (동일)' : '지금은 구매를 잠시 미루시길 권합니다',
         sub: samePrice
           ? '지금 시점의 최저가는 의뢰하신 가격과 같습니다. 추가 할인·프로모션이 나올 때까지 기다리시는 편이 유리할 수 있습니다.'
           : '가격 변동 가능성이 있어 당장 구매보다 관망이 유리합니다. PriceHunter가 시장을 계속 모니터링했습니다.',

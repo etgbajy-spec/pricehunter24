@@ -103,7 +103,26 @@ async function getPublicResult(db, token) {
   if (snap.empty) {
     return { status: 404, body: { error: '결과를 찾을 수 없습니다. 링크를 다시 확인해 주세요.' } };
   }
-  return { status: 200, body: { ok: true, result: toPublicResult(snap.docs[0].data()) } };
+  const doc = snap.docs[0];
+  const data = doc.data() || {};
+  const result = toPublicResult(data);
+  await recordView(doc.ref, data, result.status === 'complete');
+  return { status: 200, body: { ok: true, result } };
+}
+
+/** 고객이 링크를 처음 연 시각 / 완료된 리포트를 처음 본 시각 (리포트 확인률 지표) */
+async function recordView(ref, data, complete) {
+  if (!ref) return;
+  const now = Date.now();
+  const updates = {};
+  if (!data.firstViewedAt) updates.firstViewedAt = now;
+  if (complete && !data.reportViewedAt) updates.reportViewedAt = now;
+  if (!Object.keys(updates).length) return;
+  try {
+    await ref.update(updates);
+  } catch (err) {
+    console.warn('result view record failed:', err.message || err);
+  }
 }
 
 module.exports = {

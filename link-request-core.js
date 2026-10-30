@@ -206,10 +206,45 @@ async function createLinkRequest(deps, input) {
       requestNumber: reqNum,
       firebaseDocId: docRef.id,
       resultUrl,
+      hasPhone: !!phone,
+      alimtalkEnabled: !!deps.alimtalkEnabled,
       adminNotifySent,
       customerNotifySent
     }
   };
+}
+
+function normalizeMobilePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!/^01[016789]\d{7,8}$/.test(digits)) return null;
+  return digits.length === 11
+    ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`
+    : `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
+/**
+ * 접수 후 「카카오톡으로도 받기」 — 해당 의뢰와 계정에 휴대폰 번호 저장
+ */
+async function saveNotifyPhone(deps, input) {
+  const { db } = deps;
+  const user = (input && input.user) || {};
+  const body = (input && input.body) || {};
+  if (!user.uid) return { status: 401, body: { error: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' } };
+
+  const phone = normalizeMobilePhone(body.phone);
+  if (!phone) return { status: 400, body: { error: '휴대폰 번호를 확인해 주세요. 예: 010-1234-5678' } };
+
+  const docId = String(body.firebaseDocId || '').trim();
+  if (!docId) return { status: 400, body: { error: '의뢰 정보가 없습니다.' } };
+  const ref = db.collection('requests').doc(docId);
+  const snap = await ref.get();
+  if (!snap.exists || (snap.data() || {}).uid !== user.uid) {
+    return { status: 404, body: { error: '의뢰를 찾을 수 없습니다.' } };
+  }
+
+  await ref.update({ phone, lastUpdated: Date.now() });
+  await db.collection('users').doc(user.uid).set({ phone, phoneNumber: phone }, { merge: true });
+  return { status: 200, body: { ok: true, phone } };
 }
 
 /**
@@ -238,6 +273,8 @@ async function verifyUserFromAuthHeader(auth, headerValue) {
 
 module.exports = {
   createLinkRequest,
+  saveNotifyPhone,
+  normalizeMobilePhone,
   verifyUserFromAuthHeader,
   validateInput
 };

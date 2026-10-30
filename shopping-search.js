@@ -67,7 +67,7 @@ async function searchCandidates(productName, options) {
   });
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs || TIMEOUT_MS);
   try {
     const res = await fetch(`${NAVER_SHOP_ENDPOINT}?${params}`, {
       signal: controller.signal,

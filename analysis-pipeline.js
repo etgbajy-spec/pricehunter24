@@ -18,7 +18,7 @@ const REPORT_JSON_SCHEMA = {
   summary: 'string (HTML 가능, 종합설명)',
   link: 'string (구매 URL)',
   decision: {
-    verdict: 'buy | hold | skip',
+    verdict: 'buy | check | switch | hold',
     summary: 'string (한 줄 결론)',
     confidence: 'number 0-100',
     recommendFor: 'string',
@@ -267,11 +267,11 @@ function extractTitleFromHtml(html, url) {
   return guessProductNameFromUrl(url);
 }
 
-async function fetchPageMeta(url) {
+async function fetchPageMeta(url, timeoutMs) {
   if (!url || !/^https?:\/\//i.test(url)) return null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 10000);
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -330,8 +330,9 @@ async function collectPrices(requestData, options) {
   const requestedPrice = parsePriceNumber(requestData.price || requestData.userPrice);
 
   const wantsSearch = options.searchCandidates !== false;
-  const earlySearch = wantsSearch && productName ? ShoppingSearch.searchCandidates(productName) : null;
-  const sources = (await Promise.all(uniqueUrls.slice(0, 3).map(fetchPageMeta)))
+  const searchOptions = options.timeoutMs ? { timeoutMs: options.timeoutMs } : {};
+  const earlySearch = wantsSearch && productName ? ShoppingSearch.searchCandidates(productName, searchOptions) : null;
+  const sources = (await Promise.all(uniqueUrls.slice(0, 3).map(u => fetchPageMeta(u, options.timeoutMs))))
     .filter(Boolean)
     .map(meta => ({ type: 'reference_url', ...meta }));
 
@@ -342,7 +343,7 @@ async function collectPrices(requestData, options) {
   let comparison = null;
   if (wantsSearch) {
     const searchName = productName || (sources.find(s => s.title) || {}).title || '';
-    const search = earlySearch ? await earlySearch : await ShoppingSearch.searchCandidates(searchName);
+    const search = earlySearch ? await earlySearch : await ShoppingSearch.searchCandidates(searchName, searchOptions);
     comparison = buildComparison(search, { productName: searchName, referencePrice, requestedPrice, marketplace });
   }
   const bestCandidate = comparison && comparison.bestCandidate;
@@ -453,9 +454,15 @@ function collectAllowedValues(requestData, priceData) {
   return { prices, links };
 }
 
+const VALID_VERDICTS = new Set(['buy', 'check', 'switch', 'hold']);
+
 function groundDraft(draft, requestData, priceData) {
   const { prices, links } = collectAllowedValues(requestData, priceData);
   const warnings = [];
+  draft.decision = draft.decision || {};
+  if (draft.decision.verdict && !VALID_VERDICTS.has(draft.decision.verdict)) {
+    draft.decision.verdict = 'hold';
+  }
   const fallbackPrice = parsePriceNumber(priceData.lowestPrice);
   const best = priceData.bestCandidate;
   const fallbackLink = priceData.adminProvided
@@ -521,6 +528,39 @@ function slimPriceDataForPrompt(priceData) {
   })) });
 }
 
+const SWITCH_SAVINGS_RATIO = 0.97;
+const PRICE_JUMP_RATIO = 1.15;
+
+/**
+ * 의견 등급 (규칙 기반)
+ *   buy    — 지금 보고 있는 조건으로 구매해도 괜찮음
+ *   check  — 가격은 괜찮지만 옵션·구성 확인 후 구매
+ *   switch — 같은 상품을 더 좋은 조건에 파는 다른 구매처 추천
+ *   hold   — 판단할 근거가 부족하거나 가격이 올라 지금은 보류
+ */
+function decideVerdict(priceData) {
+  const requested = priceData.requestedPrice;
+  const reference = priceData.referencePrice;
+  const lowest = priceData.lowestPrice;
+  const customerPrice = requested || reference;
+
+  if (priceData.adminProvided) {
+    if (!lowest && !customerPrice) return 'hold';
+    if (lowest && requested && lowest < requested * SWITCH_SAVINGS_RATIO) return 'switch';
+    return 'buy';
+  }
+
+  if (!customerPrice && !lowest) return 'hold';
+  if (reference && requested && reference > requested * PRICE_JUMP_RATIO) return 'hold';
+
+  const best = priceData.bestCandidate;
+  if (best && customerPrice && best.price < customerPrice * SWITCH_SAVINGS_RATIO) {
+    return best.matchLevel === 'exact' ? 'switch' : 'check';
+  }
+  if (!best) return 'check';
+  return best.matchLevel === 'exact' ? 'buy' : 'check';
+}
+
 /**
  * 규칙 기반 초안 (OpenAI 없을 때 fallback)
  */
@@ -532,14 +572,8 @@ function generateRuleBasedDraft(requestData, priceData) {
   const productName = priceData.productName || requestData.name || '해당 제품';
   const adminProvided = !!priceData.adminProvided;
 
-  let verdict = 'hold';
-  if (lowest && requested && lowest < requested * 0.9) {
-    verdict = 'buy';
-  } else if (reference && requested && reference > requested * 1.15) {
-    verdict = 'skip';
-  }
-
-  const trend = priceData.trend || (verdict === 'buy' ? 'down' : verdict === 'skip' ? 'up' : 'stable');
+  const verdict = decideVerdict(priceData);
+  const trend = priceData.trend || (verdict === 'switch' ? 'down' : verdict === 'hold' ? 'up' : 'stable');
   const verifiedPrice = formatPriceKr(lowest || reference || requested || '');
   const best = priceData.bestCandidate;
   const bestIsLowest = !adminProvided && best && lowest && best.price === lowest;
@@ -609,7 +643,7 @@ ${JSON.stringify(slimPriceDataForPrompt(priceData), null, 2)}
 ## 출력 규칙
 1. 반드시 유효한 JSON만 출력 (마크다운 코드블록 금지)
 2. 스키마: ${JSON.stringify(REPORT_JSON_SCHEMA)}
-3. verdict는 buy/hold/skip 중 하나
+3. verdict는 다음 중 하나: buy(지금 보고 있는 조건으로 구매해도 괜찮음) / check(가격은 괜찮지만 옵션·구성 확인 후 구매) / switch(같은 상품을 더 좋은 조건에 파는 다른 구매처 추천) / hold(근거 부족·가격 상승 등으로 지금은 보류)
 4. confidence, timingScore, valueScore, trustScore는 0~100 정수
 5. summary는 간단한 HTML(p, strong, ul, li) 사용 가능
 6. price와 link는 위 데이터에 실제로 있는 값만 그대로 사용. 새로운 가격·URL을 만들거나 추정하지 말 것
@@ -618,7 +652,7 @@ ${JSON.stringify(slimPriceDataForPrompt(priceData), null, 2)}
 9. 더 나은 구매처가 없으면 고객이 보낸 상품을 지금 구매해도 괜찮은지 솔직하게 판단
 10. 한국어로 작성
 11. 확실하지 않으면 hold + confidence 낮게
-12. 명품(명품백·시계·주얼리) 의뢰로 보이면 verdict=skip, evidenceNotes에 명품 제외 안내`;
+12. 명품(명품백·시계·주얼리) 의뢰로 보이면 verdict=hold, evidenceNotes에 명품 제외 안내`;
 }
 
 async function callOpenAiDraft(requestData, priceData) {
@@ -730,6 +764,8 @@ async function runAnalysisPipeline(requestData, options) {
 
 const VERDICT_LABELS = {
   buy: { label: '구매 가능성 있음', tone: 'positive' },
+  check: { label: '조건 확인 필요', tone: 'caution' },
+  switch: { label: '더 나은 구매처 가능성', tone: 'positive' },
   hold: { label: '보류 · 정밀 검토 권장', tone: 'caution' },
   skip: { label: '주의 · 정밀 검토 권장', tone: 'warning' }
 };
@@ -746,7 +782,7 @@ function assessVerifiedReportNeed(priceData, draft, urlMeta, pageMeta) {
   const trust = priceData.marketplace?.trust || 70;
   if (trust < 75) reasons.push('해외·직구 판매처 — 배송·관세 확인 필요');
   const verdict = draft.decision?.verdict || 'hold';
-  if (verdict === 'skip' || verdict === 'hold') {
+  if (verdict === 'skip' || verdict === 'hold' || verdict === 'check') {
     reasons.push('옵션·구성품·실구매가 정밀 검증 권장');
   }
   const confidence = Number(draft.decision?.confidence) || 0;
@@ -848,7 +884,7 @@ function buildQuickScanNote(priceData, verdict, fetchBlocked) {
     parts.push('자동 수집 제한 — 입력 가격 또는 정밀 리포트 이용');
   }
   if (verdict === 'buy') parts.push('정밀 리포트로 최종 확인 권장');
-  else if (verdict === 'skip') parts.push('더 나은 대안이 있을 수 있습니다');
+  else if (verdict === 'skip' || verdict === 'switch') parts.push('더 나은 대안이 있을 수 있습니다');
   else parts.push('정밀 리포트로 확인을 권장합니다');
   return parts.join(' · ') || '정밀 리포트 의뢰를 권장합니다';
 }
@@ -864,6 +900,7 @@ module.exports = {
   runAnalysisPipeline,
   normalizeDraft,
   groundDraft,
+  decideVerdict,
   buildComparison,
   buildComparisonEvidence,
   quickScan,

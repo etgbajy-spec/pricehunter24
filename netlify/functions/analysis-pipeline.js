@@ -2,6 +2,7 @@
  * Netlify Function: AI 분석 파이프라인
  */
 const pipeline = require('../../analysis-pipeline');
+const { verifyAdminBearer } = require('./_admin-auth');
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -10,16 +11,13 @@ const headers = {
   'Content-Type': 'application/json'
 };
 
-function verifyAdminApiKey(event) {
+/** 관리자 로그인(Firebase ID 토큰) 우선, 자동화 스크립트용 API 키도 허용 */
+async function verifyAdminAccess(event) {
   const apiKey = (event.headers['x-admin-api-key'] || event.headers['X-Admin-Api-Key'] || '').trim();
   const expected = process.env.ADMIN_API_SECRET || '';
-  if (!expected) {
-    return { ok: false, status: 503, error: 'ADMIN_API_SECRET이 설정되지 않았습니다.' };
-  }
-  if (apiKey !== expected) {
-    return { ok: false, status: 401, error: '관리자 API 키가 올바르지 않습니다.' };
-  }
-  return { ok: true };
+  if (expected && apiKey && apiKey === expected) return { ok: true };
+  if (event.headers.authorization || event.headers.Authorization) return verifyAdminBearer(event);
+  return { ok: false, status: 401, error: '관리자 로그인이 필요합니다.' };
 }
 
 function validateRequest(body) {
@@ -42,7 +40,7 @@ exports.handler = async (event) => {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
   }
 
-  const auth = verifyAdminApiKey(event);
+  const auth = await verifyAdminAccess(event);
   if (!auth.ok) {
     return { statusCode: auth.status, headers, body: JSON.stringify({ error: auth.error }) };
   }
