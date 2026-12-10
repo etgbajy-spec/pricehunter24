@@ -72,6 +72,9 @@ body.ph-karma-v3 #admin-hero-teo-trigger {
     margin-right: 0 !important;
     text-align: left !important;
   }
+  body.ph-karma-v3 .ph-header-auth-btn.ph-header-auth-hidden {
+    display: none !important;
+  }
   body.ph-karma-v3 .links {
     text-align: right !important;
   }
@@ -172,7 +175,18 @@ body.ph-karma-v3 #splash-screen {
 @media (max-width: 767px) {
   body.ph-karma-v3 .ph-site-header.wrap.nav {
     width: calc(100% - 40px);
-    height: 70px;
+    height: auto;
+    min-height: 70px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  body.ph-karma-v3 .ph-site-header .links {
+    flex-wrap: wrap;
+    gap: 10px 14px !important;
+    justify-content: flex-end;
+    max-width: 100%;
   }
   body.ph-karma-v3 #hero-section.k-hero {
     display: block !important;
@@ -183,7 +197,91 @@ body.ph-karma-v3 #splash-screen {
     width: calc(100% - 40px) !important;
   }
   body.ph-karma-v3 #hero-section.k-hero h1 {
-    font-size: clamp(41px, 10vw, 59px) !important;
+    font-size: clamp(34px, 9vw, 52px) !important;
     margin: 15px 0 18px !important;
+    word-break: keep-all !important;
   }
+  body.ph-karma-v3 .gallery-shell {
+    margin-top: 18px;
+    max-height: 280px;
+    overflow: hidden;
+  }
+  body.ph-karma-v3 .platforms {
+    flex-wrap: wrap;
+    gap: 12px 18px !important;
+    padding: 0 20px 28px;
+    justify-content: flex-start;
+  }
+  body.ph-karma-v3 .form {
+    width: 100%;
+  }
+  body.ph-karma-v3 .form input,
+  body.ph-karma-v3 .form .btn {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  body.ph-karma-v3 #reviews-section .ph-pr-head h2 {
+    font-size: clamp(1.55rem, 7vw, 2.2rem) !important;
+  }
+  body.ph-karma-v3 #ph-total-savings .ph-ls-inner {
+    width: calc(100% - 24px);
+    padding: 56px 0 64px;
+  }
+}
+
+@media (max-width: 390px) {
+  body.ph-karma-v3 .ph-site-header .links > a:not(.btn) {
+    font-size: 0.82rem;
+  }
+  body.ph-karma-v3 #hero-section.k-hero h1 {
+    font-size: clamp(30px, 8.6vw, 40px) !important;
+  }
+  body.ph-karma-v3 .platforms {
+    gap: 10px 14px !important;
+  }
+}
+
+/* Auth visibility must win over mobile-fix a[class*="btn"] resets */
+body.ph-karma-v3 .links > a.ph-header-auth-btn,
+body.ph-karma-v3 .links > button.ph-header-auth-btn {
+  display: inline-flex !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: auto !important;
+}
+
+body.ph-karma-v3 .links > a.ph-header-auth-btn.ph-header-auth-hidden,
+body.ph-karma-v3 .links > button.ph-header-auth-btn.ph-header-auth-hidden,
+body.ph-karma-v3 a.ph-header-auth-btn.ph-header-auth-hidden {
+  display: none !important;
+}
+
+@media (max-width: 767px) {
+  body.ph-karma-v3 .ph-site-header .links > a[href="register.html"],
+  body.ph-karma-v3 .ph-site-header #header-login-btn {
+    /* keep, but tighten */
+  }
+  body.ph-karma-v3 .gallery-shell .gallery {
+    max-height: 260px;
+  }
+}
+
+/* Contrast lock: lime / signal fills always use ink text */
+body.ph-karma-v3 a.btn,
+body.ph-karma-v3 button.btn,
+body.ph-karma-v3 .minibtn,
+body.ph-karma-v3 .sp2-handoff-cta,
+body.ph-karma-v3 .k-btn-signal,
+body.ph-karma-v3 .ph-pr-diff,
+body.ph-karma-v3 .ph-pr-price-line .is-now {
+  color: #191b1b !important;
+}
+
+/* Light-section dark buttons keep white labels */
+body.ph-karma-v3 .light a.btn,
+body.ph-karma-v3 .light .btn,
+body.ph-karma-v3 .form .btn,
+body.ph-karma-v3 #reviews-section .center .btn,
+body.ph-karma-v3 #hero-reviews-more-btn.btn {
+  color: #fff !important;
 }
