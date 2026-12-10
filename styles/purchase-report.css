@@ -35,12 +35,20 @@
 }
 
 #reviews-section #hero-savings-cards,
-body.ph-karma-v3 #reviews-section #hero-savings-cards {
+body.ph-karma-v3 #reviews-section #hero-savings-cards,
+#reviews-section #hero-savings-cards.ph-pr-ready {
   display: grid !important;
   grid-template-columns: 1fr !important;
   gap: 22px !important;
   max-width: 980px !important;
   margin: 0 auto !important;
+}
+
+/* Never collapse the purchase-report block while data hydrates */
+#reviews-section,
+#reviews-section #hero-recent-savings,
+#reviews-section #hero-savings-cards {
+  min-height: 120px;
 }
 
 .ph-pr-row {
