@@ -113,21 +113,15 @@
     <!-- Tailwind (production build) -->
     <link rel="stylesheet" href="styles/tailwind.build.css">
     <script>
-      // 스플래시 스크린 — 세션당 1회 표시 (탭/브라우저 재시작 시 다시 표시)
-      (function() {
+      (function () {
         try {
-          const hasSeenSplash = sessionStorage.getItem('ph_splash_seen');
-          if (hasSeenSplash) {
-            document.addEventListener('DOMContentLoaded', function() {
-              const splashScreen = document.getElementById('splash-screen');
-              if (splashScreen) {
-                splashScreen.style.display = 'none';
-                splashScreen.classList.remove('show');
-              }
-            });
+          if (sessionStorage.getItem('ph_splash_seen') === 'true') {
+            document.documentElement.classList.add('ph-splash-seen');
+          } else {
+            document.documentElement.classList.add('ph-awaiting-splash');
           }
-        } catch(e) {
-          // sessionStorage 접근 실패 시 무시
+        } catch (e) {
+          document.documentElement.classList.add('ph-awaiting-splash');
         }
       })();
     </script>
@@ -4004,6 +3998,7 @@
       }
 
       function runSplashAdTimeline(splashScreen) {
+        if (splashScreen && splashScreen.classList.contains('splash-v2') && window.__phSplashV2) return;
         clearSplashAdTimers();
         resetSplashDemo();
         splashScreen.classList.remove('splash-ad-emerald', 'phase-3', 'flip', 'phase-2', 'hiding');
@@ -4060,6 +4055,10 @@
         }
       }
       window.scrollToGuestTrial = scrollToGuestTrial;
+      window.bindGuestTrialUi = window.bindGuestTrialUi || bindGuestTrialUi;
+      window.showMainContent = showMainContent;
+      window.finishSplashScreen = window.finishSplashScreen || finishSplashScreen;
+      window.skipSplashScreen = window.skipSplashScreen || skipSplashScreen;
 
       function goToGuestTrial(url) {
         const trimmed = (url || '').trim();
@@ -4069,6 +4068,7 @@
       }
       window.goToGuestTrial = goToGuestTrial;
 
+      window.bindGuestTrialUi = bindGuestTrialUi;
       function bindGuestTrialUi() {
         const splashTrialBtn = document.getElementById('splash-trial-btn');
         if (splashTrialBtn && !splashTrialBtn.dataset.bound) {
@@ -4203,8 +4203,9 @@
 
       // 팝업 애니메이션 제어
       document.addEventListener('DOMContentLoaded', function() {
-        // 스플래시 화면 초기화
-        initSplashScreen();
+        // 스플래시 화면 초기화 (V2 storyboard 우선)
+        if (typeof window.__phInitSplashV2 === 'function') window.__phInitSplashV2();
+        else initSplashScreen();
 
         // 회원 전용 버튼 가드 연결
         attachMemberOnlyGuards();
@@ -4675,6 +4676,7 @@
     <link rel="stylesheet" href="styles/karma-v3-bridge.css">
     <link rel="stylesheet" href="styles/purchase-report.css">
     <link rel="stylesheet" href="styles/live-savings.css">
+    <link rel="stylesheet" href="styles/splash-v2.css">
   </head>
   <body class="ph-home ph-karma-v3 min-h-screen">
     <!-- 강력한 애니메이션 팝업 -->
@@ -4770,43 +4772,82 @@
       </div>
     </div>
 
-    <!-- 첫 화면 소개. 세션당 한 번. -->
-    <div id="splash-screen" class="splash-screen splash-premium" style="display: none;" aria-hidden="true">
+    <!-- 첫 화면 소개. 세션당 한 번. 2.8s storyboard -->
+    <div id="splash-screen" class="splash-screen splash-premium splash-v2" aria-hidden="true">
       <button id="splash-skip-btn" class="splash-skip-btn" type="button">건너뛰기</button>
-      <div class="splash-ad-stage">
-        <div class="splash-ad-bg" id="splash-ad-bg"></div>
-        <div class="splash-ad-sweep" id="splash-ad-sweep"></div>
-        <div class="splash-ad-scene is-active" data-scene="hook1">
-          <p class="splash-ad-hook-line">보고 있는 상품, <br>최저가일까요?</p>
-        </div>
-        <div class="splash-ad-scene" data-scene="transition">
-          <p class="splash-ad-transition-line">그 페이지 주소를 붙이면 됩니다</p>
-        </div>
-        <div class="splash-ad-scene" data-scene="demo">
-          <div class="splash-ad-demo-wrap">
-            <div class="splash-ad-url-bar" id="splash-ad-url-bar">
-              <span class="splash-ad-url-text" id="splash-ad-url-text"></span>
-              <span class="splash-ad-cursor" id="splash-ad-cursor" aria-hidden="true">|</span>
+      <div class="sp2-ambient" aria-hidden="true"></div>
+      <div class="sp2-stage">
+        <div class="sp2-scene is-active" data-scene="products">
+          <div>
+            <div class="sp2-grid" aria-hidden="true">
+              <div class="sp2-tile" style="--sx:-28px;--sy:18px;--d:0ms"><img src="assets/v3/v3-00.webp" alt=""></div>
+              <div class="sp2-tile" style="--sx:0px;--sy:-22px;--d:60ms"><img src="assets/v3/v3-12.webp" alt=""></div>
+              <div class="sp2-tile" style="--sx:28px;--sy:14px;--d:110ms"><img src="assets/v3/v3-25.webp" alt=""></div>
+              <div class="sp2-tile" style="--sx:-22px;--sy:26px;--d:150ms"><img src="assets/v3/v3-01.webp" alt=""></div>
+              <div class="sp2-tile" style="--sx:8px;--sy:30px;--d:190ms"><img src="assets/v3/v3-13.webp" alt=""></div>
+              <div class="sp2-tile" style="--sx:24px;--sy:20px;--d:230ms"><img src="assets/v3/v3-02.webp" alt=""></div>
             </div>
-            <div class="splash-ad-loader" id="splash-ad-loader">
-              <span>같은 옵션을 확인하는 중</span>
-              <span class="splash-ad-loader-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <p class="sp2-caption">보고 있는 상품,</p>
+          </div>
+        </div>
+        <div class="sp2-scene" data-scene="hook">
+          <div class="sp2-hook">
+            <div>
+              <p class="sp2-eyebrow">BEFORE YOU BUY.</p>
+              <div class="sp2-mask"><span>보고 있는 상품,</span></div>
+              <div class="sp2-mask is-signal"><span>최저가일까요?</span></div>
+              <div class="sp2-hook-bar" aria-hidden="true"></div>
             </div>
-            <div class="splash-ad-report" id="splash-ad-report">
-              <span class="splash-ad-report-badge">예시</span>
-              <p class="splash-ad-report-title">로봇청소기 · 물걸레 키트 포함</p>
-              <p class="splash-ad-report-price">보고 있던 1,248,000원 → <strong>1,089,000원</strong></p>
-              <span class="splash-ad-report-savings">159,000원 차이 · 배송비 포함</span>
+            <div class="sp2-hook-media"><img src="assets/v3/v3-00.webp" alt="무선 헤드폰 예시"></div>
+          </div>
+        </div>
+        <div class="sp2-scene" data-scene="check">
+          <div class="sp2-check">
+            <div class="sp2-check-label">PRICEHUNTER CHECK</div>
+            <div class="sp2-url">
+              <svg class="sp2-url-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L11 5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19"/></svg>
+              <span class="sp2-url-text" id="splash-ad-url-text">https://shopping.example/product/...</span>
+              <span class="sp2-url-ok" aria-hidden="true">✓</span>
+            </div>
+            <ul class="sp2-list" aria-label="확인 항목 예시">
+              <li style="--i:0">동일 상품 확인 <em>✓</em></li>
+              <li style="--i:1">판매처 비교 <em>✓</em></li>
+              <li style="--i:2">배송 조건 확인 <em>✓</em></li>
+              <li style="--i:3">가격 비교 <em>✓</em></li>
+            </ul>
+          </div>
+        </div>
+        <div class="sp2-scene" data-scene="report">
+          <div class="sp2-report">
+            <div class="sp2-report-head">✓ 구매판단 리포트 <span>서비스 예시</span></div>
+            <div class="sp2-report-body">
+              <img src="assets/v3/v3-00.webp" alt="">
+              <div>
+                <p class="sp2-old">기존 확인 가격 329,000원</p>
+                <p class="sp2-now">비교 결과 가격 259,000원</p>
+              </div>
+            </div>
+            <div class="sp2-diff"><span>확인된 가격 차이</span><strong>70,000원</strong></div>
+          </div>
+        </div>
+        <div class="sp2-scene" data-scene="handoff">
+          <div class="sp2-handoff">
+            <div>
+              <p class="sp2-handoff-kicker">SMARTER SHOPPING STARTS HERE.</p>
+              <h2>보고 있는 상품,<br><em>최저가일까요?</em></h2>
+              <p>가격까지 확인하지만, 가격만 보지는 않습니다.</p>
+              <button id="splash-trial-btn" class="sp2-handoff-cta" type="button">무료로 확인하기 →</button>
+            </div>
+            <div class="sp2-handoff-gallery" aria-hidden="true">
+              <figure><img src="assets/v3/v3-00.webp" alt=""></figure>
+              <figure><img src="assets/v3/v3-12.webp" alt=""></figure>
+              <figure><img src="assets/v3/v3-01.webp" alt=""></figure>
+              <figure><img src="assets/v3/v3-13.webp" alt=""></figure>
             </div>
           </div>
         </div>
-        <div class="splash-ad-scene" data-scene="brand">
-          <p class="splash-ad-brand-logo">프라이스헌터</p>
-          <p class="splash-ad-brand-sub">주소 하나로 가격과 구매 조건을 확인합니다.</p>
-          <button id="splash-trial-btn" class="k-btn k-btn-signal" type="button">무료로 확인하기</button>
-        </div>
       </div>
-      <div class="splash-ad-progress"><span id="splash-ad-progress-bar"></span></div>
+      <div class="sp2-progress splash-ad-progress"><span id="splash-ad-progress-bar"></span></div>
     </div>
 
     
@@ -9088,7 +9129,7 @@ if (mypageBtn) {
           <p>주소 경기도 화성시 동탄순환대로 823, B동 155호(영천동, 에이팩시티)</p>
           <p>대표전화 <a href="tel:07080283431" class="text-blue-400 hover:text-blue-300 whitespace-nowrap">070-8028-3431</a></p>
           <p>이메일 <a href="mailto:pricehunter.service@gmail.com" class="text-blue-400 hover:text-blue-300 break-all">pricehunter.service@gmail.com</a></p>
-          <p class="text-gray-600">고객 문의 평일 09:00~18:00 (공휴일 제외)</p>
+          <p class="text-gray-400">고객 문의 평일 09:00~18:00 (공휴일 제외)</p>
         </div>
         
                         <!-- 저작권 -->
@@ -9717,6 +9758,7 @@ if (mypageBtn) {
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
     <script src="scripts/purchase-report.js" defer></script>
     <script src="scripts/live-savings.js" defer></script>
+    <script src="scripts/splash-v2.js" defer></script>
   </body>
 </html>
 </html>

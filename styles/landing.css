@@ -151,7 +151,7 @@ body.ph-home {
 
 .k-btn-signal {
   background: var(--k-signal);
-  color: var(--k-ink);
+  color: #111111 !important;
 }
 
 .k-btn-signal:hover { filter: brightness(0.96); }
@@ -655,6 +655,28 @@ body.ph-home {
 
 .ph-site-footer a:hover {
   color: var(--k-signal) !important;
+}
+
+/* Lime CTAs must keep ink text — footer link color must not win */
+.ph-site-footer a.k-btn-signal,
+.ph-site-footer a.k-btn-signal:hover,
+.ph-site-footer .k-btn-signal {
+  background: var(--k-signal) !important;
+  color: #111111 !important;
+}
+
+.ph-site-footer a.k-btn-signal:hover {
+  filter: brightness(0.96);
+}
+
+/* Dark footer muted copy: Tailwind gray-500/600 fails on #111 */
+.ph-site-footer .text-gray-600,
+.ph-site-footer .text-gray-500 {
+  color: #c8c8c8 !important;
+}
+
+.ph-site-footer .text-gray-400 {
+  color: #d4d4d4 !important;
 }
 
 @media (min-width: 720px) {

@@ -1,0 +1,647 @@
+/* Splash V2 — 2.8s storyboard, shared-element handoff */
+
+html.ph-awaiting-splash,
+html.ph-awaiting-splash body {
+  overflow: hidden !important;
+}
+
+html.ph-awaiting-splash #ph-site-header,
+html.ph-awaiting-splash #main,
+html.ph-awaiting-splash .page-progress {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.ph-awaiting-splash #splash-screen.splash-v2 {
+  display: flex !important;
+}
+
+#splash-screen.splash-v2 {
+  --sp-bg: #111312;
+  --sp-ink: #f7f7f4;
+  --sp-muted: #9aa09a;
+  --sp-signal: #ddfb55;
+  --sp-panel: #1a1c1b;
+  --sp-plate: #252925;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  overflow: hidden;
+}
+
+#splash-screen.splash-v2.show {
+  display: flex !important;
+}
+
+#splash-screen.splash-v2.hiding {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.sp2-stage {
+  position: relative;
+  width: min(920px, calc(100% - 40px));
+  height: min(620px, calc(100vh - 80px));
+  display: grid;
+  place-items: center;
+}
+
+.sp2-ambient {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(circle at 50% 40%, rgba(221, 251, 85, 0.12), transparent 55%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+#splash-screen.splash-v2.is-lit .sp2-ambient {
+  opacity: 1;
+}
+
+.sp2-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s;
+}
+
+.sp2-scene.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* Scene 01 — product grid */
+.sp2-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 1.5vw, 14px);
+  width: min(560px, 100%);
+}
+
+.sp2-tile {
+  aspect-ratio: 1;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1e201f;
+  opacity: 0;
+  transform: translate3d(var(--sx, 0), var(--sy, 24px), 0) scale(0.92);
+  will-change: transform, opacity;
+}
+
+.sp2-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#splash-screen.splash-v2.is-products .sp2-tile {
+  animation: sp2TileIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes sp2TileIn {
+  to { opacity: 1; transform: none; }
+}
+
+.sp2-caption {
+  margin-top: 18px;
+  text-align: center;
+  font-size: clamp(1.15rem, 3.2vw, 1.55rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+#splash-screen.splash-v2.is-products .sp2-caption {
+  animation: sp2FadeUp 0.4s 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sp2FadeUp {
+  to { opacity: 1; transform: none; }
+}
+
+/* Scene 02 — key question */
+.sp2-hook {
+  width: min(860px, 100%);
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: clamp(16px, 3vw, 28px);
+  align-items: center;
+  background: #171918;
+  border-radius: 28px;
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.sp2-eyebrow {
+  margin: 0 0 14px;
+  color: var(--sp-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.sp2-mask {
+  overflow: hidden;
+  line-height: 1.12;
+}
+
+.sp2-mask span {
+  display: block;
+  font-size: clamp(2.4rem, 6.4vw, 5.4rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  word-break: keep-all;
+  transform: translateY(110%);
+}
+
+.sp2-mask.is-in span {
+  animation: sp2MaskUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sp2-mask.is-signal span {
+  color: var(--sp-signal);
+  animation-delay: 0.22s;
+}
+
+@keyframes sp2MaskUp {
+  to { transform: translateY(0); }
+}
+
+.sp2-hook-media {
+  border-radius: 20px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: #222;
+  opacity: 0;
+  transform: scale(0.94) translateX(16px);
+}
+
+#splash-screen.splash-v2.is-hook .sp2-hook-media {
+  animation: sp2FadeUp 0.5s 0.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sp2-hook-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sp2-hook-bar {
+  margin-top: 18px;
+  height: 3px;
+  width: 0;
+  background: var(--sp-signal);
+  border-radius: 999px;
+}
+
+#splash-screen.splash-v2.is-hook .sp2-hook-bar {
+  animation: sp2Bar 0.45s 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sp2Bar {
+  to { width: 42%; }
+}
+
+/* Scene 03 — check UI */
+.sp2-check {
+  width: min(520px, 100%);
+  background: var(--sp-panel);
+  border-radius: 24px;
+  padding: 22px 22px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 3px solid var(--sp-signal);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  transform-origin: top center;
+}
+
+.sp2-check-label {
+  text-align: center;
+  color: var(--sp-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  margin-bottom: 14px;
+}
+
+.sp2-url {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  color: #191b1b;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-height: 48px;
+}
+
+.sp2-url-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.sp2-url-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+
+#splash-screen.splash-v2.is-pasted .sp2-url-text {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.sp2-url-ok {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1f3d1f;
+  color: var(--sp-signal);
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 900;
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+#splash-screen.splash-v2.is-pasted .sp2-url-ok {
+  opacity: 1;
+  transform: none;
+  transition: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sp2-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+#splash-screen.splash-v2.is-expanded .sp2-list {
+  max-height: 220px;
+  opacity: 1;
+  margin-top: 14px;
+  transition: max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, margin 0.35s ease;
+}
+
+.sp2-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: rgba(247, 247, 244, 0.88);
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+#splash-screen.splash-v2.is-expanded .sp2-list li {
+  animation: sp2FadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(60ms * var(--i, 0));
+}
+
+.sp2-list li em {
+  font-style: normal;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(221, 251, 85, 0.16);
+  color: var(--sp-signal);
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+/* Scene 04 — report */
+.sp2-report {
+  width: min(480px, 100%);
+  background: #f5f4ef;
+  color: #191b1b;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+  transform: scale(0.96);
+  opacity: 0;
+}
+
+#splash-screen.splash-v2.is-report .sp2-report {
+  animation: sp2ReportIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sp2ReportIn {
+  to { opacity: 1; transform: none; }
+}
+
+.sp2-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 18px 8px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.sp2-report-head span {
+  color: #8a8b84;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.sp2-report-body {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 14px;
+  padding: 8px 18px 16px;
+  align-items: center;
+}
+
+.sp2-report-body img {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #eceae3;
+}
+
+.sp2-old {
+  margin: 0;
+  color: #8a8b84;
+  text-decoration: line-through;
+  font-size: 0.92rem;
+}
+
+.sp2-now {
+  margin: 4px 0 0;
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.sp2-diff {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--sp-signal);
+  color: #191b1b;
+  padding: 14px 18px;
+  font-weight: 800;
+  transform: translateY(100%);
+}
+
+#splash-screen.splash-v2.is-diff .sp2-diff {
+  animation: sp2DiffUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sp2DiffUp {
+  to { transform: none; }
+}
+
+.sp2-diff strong {
+  font-size: 1.2rem;
+}
+
+/* Scene 05 — handoff */
+.sp2-handoff {
+  text-align: left;
+  width: min(920px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+#splash-screen.splash-v2.is-handoff .sp2-handoff {
+  animation: sp2Handoff 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sp2Handoff {
+  to { opacity: 1; transform: none; }
+}
+
+.sp2-handoff-kicker {
+  margin: 0 0 10px;
+  color: var(--sp-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+
+.sp2-handoff h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4.5vw, 3rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+.sp2-handoff h2 em {
+  font-style: normal;
+  color: var(--sp-signal);
+}
+
+.sp2-handoff p {
+  margin: 12px 0 18px;
+  color: var(--sp-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.sp2-handoff-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--sp-signal);
+  color: #191b1b;
+  border: 0;
+  border-radius: 999px;
+  min-height: 48px;
+  padding: 0 22px;
+  font-weight: 800;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+
+.sp2-handoff-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sp2-handoff-gallery figure {
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 1.05;
+  background: #1e201f;
+}
+
+.sp2-handoff-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#splash-screen.splash-v2 .splash-skip-btn {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 5;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--sp-muted);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.sp2-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sp2-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #a3c332, var(--sp-signal));
+  transition: width 0.2s linear;
+}
+
+@media (max-width: 767px) {
+  .sp2-stage {
+    width: calc(100% - 24px);
+    height: calc(100vh - 56px);
+  }
+
+  .sp2-grid {
+    width: min(360px, 100%);
+    gap: 8px;
+  }
+
+  .sp2-tile {
+    border-radius: 14px;
+  }
+
+  .sp2-caption {
+    font-size: clamp(1.25rem, 5vw, 1.55rem);
+  }
+
+  .sp2-hook {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .sp2-mask span {
+    font-size: clamp(2.15rem, 10vw, 2.85rem);
+  }
+
+  .sp2-hook-media {
+    max-width: 220px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .sp2-handoff {
+    grid-template-columns: 1fr;
+    text-align: center;
+    width: 100%;
+  }
+
+  .sp2-handoff h2 {
+    font-size: clamp(1.85rem, 8vw, 2.4rem);
+  }
+
+  .sp2-handoff-gallery {
+    order: -1;
+    max-width: 300px;
+    width: 100%;
+    margin: 0 auto 8px;
+  }
+
+  .sp2-check,
+  .sp2-report {
+    width: min(400px, 100%);
+  }
+
+  .sp2-now {
+    font-size: clamp(1.55rem, 7vw, 1.9rem);
+  }
+
+  .sp2-diff {
+    padding: 16px 18px;
+    font-size: 0.98rem;
+  }
+
+  .sp2-diff strong {
+    font-size: 1.28rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .sp2-mask span {
+    font-size: clamp(1.75rem, 9vw, 2.25rem);
+  }
+  .sp2-now {
+    font-size: 1.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-tile,
+  .sp2-caption,
+  .sp2-mask span,
+  .sp2-hook-media,
+  .sp2-hook-bar,
+  .sp2-list li,
+  .sp2-report,
+  .sp2-diff,
+  .sp2-handoff {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .sp2-list {
+    max-height: none !important;
+    opacity: 1 !important;
+  }
+}
