@@ -14,13 +14,13 @@
     
     <!-- SEO 메타 태그 -->
     <meta name="robots" content="index, follow" />
-    <meta name="description" content="주식회사 프라이스헌터(PriceHunter) 공식 홈페이지. 사려는 상품 링크만 보내면 가격·옵션·배송·판매처를 확인해 드립니다. 공식 주소 pricehunt24.com" />
+    <meta name="description" content="보고 있는 상품, 최저가일까요? 주식회사 프라이스헌터. 보고 있는 링크를 붙이면 같은 옵션으로 지금 확인합니다. pricehunt24.com" />
     <meta name="keywords" content="프라이스헌터, 주식회사 프라이스헌터, PriceHunter, 프라이스헌터 공식, 구매판단, 구매검토, 최저가, 가격비교" />
     <meta name="author" content="주식회사 프라이스헌터" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://pricehunt24.com/" />
     <meta property="og:title" content="프라이스헌터 | 주식회사 프라이스헌터 공식 사이트" />
-    <meta property="og:description" content="주식회사 프라이스헌터 공식 홈페이지. 상품 링크만 보내면 가격·옵션·배송·판매처를 확인해 드립니다." />
+    <meta property="og:description" content="보고 있는 상품, 최저가일까요? 링크를 붙이면 같은 걸로 지금 확인합니다." />
     <meta property="og:image" content="https://pricehunt24.com/og-image.jpg" />
     <meta property="og:site_name" content="프라이스헌터" />
     <meta property="og:locale" content="ko_KR" />
@@ -2379,7 +2379,7 @@
       /* 히어로 타이틀 줄바꿈 처리 - 각 블록은 한 줄 유지 */
       #hero-title h1 span {
         display: block;
-        white-space: nowrap;
+        white-space: normal;
       }
       
       /* 모바일에서 텍스트 크기 조정 - 첫 줄은 줄바꿈 허용, 브랜드명 '프라이스헌터'는 한 단어로 유지 */
@@ -2431,9 +2431,7 @@
           overflow-x: hidden !important;
           width: 100% !important;
           box-sizing: border-box !important;
-          display: flex !important;
-          flex-direction: column !important;
-          align-items: center !important;
+          display: block !important;
         }
         
         html {
@@ -3568,13 +3566,19 @@
         if (savingsHero) {
           savingsHero.classList.add('is-counting');
         }
-        if (savingsEl) {
+        if (typeof window.setLiveSavingsValue === 'function') {
+          window.setLiveSavingsValue(totalSavings, avgRate);
+          if (savingsHero) {
+            savingsHero.classList.remove('is-counting');
+          }
+          if (rateEl) rateEl.textContent = String(Math.round(avgRate || 0));
+        } else if (savingsEl) {
           animateNumber(
             savingsEl,
             fromZero ? 0 : (prev.totalSavings || 0),
             totalSavings,
             savingsDuration,
-            formatSavings(totalSavings),
+            null,
             () => {
               if (savingsHero) {
                 savingsHero.classList.remove('is-counting');
@@ -3585,8 +3589,18 @@
             },
             delaySavings
           );
-        }
-        if (rateEl) {
+          if (rateEl) {
+            animateNumber(
+              rateEl,
+              fromZero ? 0 : (prev.avgRate || 0),
+              avgRate,
+              rateDuration,
+              null,
+              null,
+              delayRate
+            );
+          }
+        } else if (rateEl) {
           animateNumber(
             rateEl,
             fromZero ? 0 : (prev.avgRate || 0),
@@ -3600,6 +3614,8 @@
         if (updatedEl) {
           updatedEl.textContent = formatHeroGapUpdatedAt(new Date());
         }
+        const savingsBand = document.getElementById('ph-total-savings');
+        if (savingsBand) savingsBand.hidden = !(totalSavings > 0);
       }
 
       if (!window.__heroStatsRefreshBound) {
@@ -3644,100 +3660,109 @@
           const finalPrice = item.finalPrice || (originalPrice - item.savings);
           const displayOriginalPrice = originalPrice > 0 ? originalPrice : (finalPrice + item.savings);
           const displayFinalPrice = finalPrice > 0 ? finalPrice : (displayOriginalPrice - item.savings);
+          const gap = Math.max(0, displayOriginalPrice - displayFinalPrice);
+          const rate = item.rate || (displayOriginalPrice > 0 ? Math.round((gap / displayOriginalPrice) * 100) : 0);
           const imgFallbacks = JSON.stringify(item.imageFallbacks || []);
           const safeProduct = String(item.product || '').replace(/"/g, '&quot;');
+          const safeName = String(item.name || '고객').replace(/"/g, '&quot;');
           const imgSrc = item.image
             ? (window.ReviewProductImages && ReviewProductImages.toPublicUrl
               ? ReviewProductImages.toPublicUrl(item.image)
               : item.image)
             : '';
-          const productThumb = imgSrc
-            ? `<div class="relative w-24 h-24 lg:w-28 lg:h-28 flex-shrink-0">
-                <img src="${imgSrc}" alt="${safeProduct}" data-ph-fallbacks="${imgFallbacks.replace(/"/g, '&quot;')}" class="w-full h-full rounded-2xl object-cover border border-white/10 shadow-lg">
-                <div data-ph-img-placeholder class="hidden absolute inset-0 rounded-2xl border border-white/10 bg-white/10 flex items-center justify-center text-3xl" aria-hidden="true">📦</div>
-              </div>`
-            : `<div class="w-24 h-24 lg:w-28 lg:h-28 rounded-2xl border border-white/10 shadow-lg bg-white/10 flex items-center justify-center text-3xl flex-shrink-0" aria-hidden="true">📦</div>`;
-          
+          const thumb = imgSrc
+            ? `<img src="${imgSrc}" alt="${safeProduct}" data-ph-fallbacks="${imgFallbacks.replace(/"/g, '&quot;')}">`
+            : `<div class="ph-pr-empty" aria-hidden="true"></div>`;
+          const thumb2 = imgSrc
+            ? `<img src="${imgSrc}" alt="" data-ph-fallbacks="${imgFallbacks.replace(/"/g, '&quot;')}" aria-hidden="true">`
+            : `<div class="ph-pr-empty" aria-hidden="true"></div>`;
+          const num = String(index + 1).padStart(2, '0');
+          let dateLabel = '';
+          try {
+            const raw = item.createdAt;
+            const d = raw && raw.toDate ? raw.toDate() : new Date(raw);
+            if (!isNaN(d.getTime())) {
+              dateLabel = `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, '0')}. ${String(d.getDate()).padStart(2, '0')}`;
+            }
+          } catch (e) { /* ignore */ }
+          const variant = index % 3;
+          const savingsBadge = `
+              <div class="ph-pr-badge" data-pop>
+                <b>-${gap.toLocaleString('ko-KR')}원</b>
+                <span>/ 약 ${rate}% 절약</span>
+              </div>`;
+          let rightExtra = '';
+          if (variant === 0) {
+            rightExtra = `${savingsBadge}
+              <p class="ph-pr-quote">같은 옵션으로 ${gap.toLocaleString('ko-KR')}원 더 낮은 곳을 확인했습니다.</p>
+              <ol class="ph-pr-steps" aria-label="확인 과정">
+                <li data-step="1"><span></span>링크 전송</li>
+                <li data-step="2"><span></span>가격 확인</li>
+                <li data-step="3"><span></span>구매 완료</li>
+              </ol>`;
+          } else if (variant === 1) {
+            rightExtra = `${savingsBadge}
+              <div class="ph-pr-tags" data-pop>
+                <span>같은 옵션</span>
+                <span>배송비 포함</span>
+                <span>판매처 확인</span>
+              </div>`;
+          } else {
+            rightExtra = `${savingsBadge}
+              <div class="ph-pr-polaroids" aria-hidden="true">
+                <figure>${thumb}</figure>
+                <figure>${thumb2}</figure>
+              </div>
+              <div class="ph-pr-tags" data-pop>
+                <span>절약 효과</span>
+                <span>${gap.toLocaleString('ko-KR')}원 절약</span>
+                <span>약 ${rate}% 할인</span>
+              </div>`;
+          }
           return `
-          <div class="hero-savings-card group relative bg-white/8 backdrop-blur-xl rounded-3xl p-8 lg:p-10 border border-white/20 shadow-[0_8px_32px_0_rgba(0,0,0,0.25)] hover:bg-white/12 hover:border-white/30 hover:shadow-[0_12px_48px_0_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 overflow-hidden">
-            <!-- 호버 시 그라데이션 효과 -->
-            <div class="absolute inset-0 bg-gradient-to-br from-emerald-400/10 via-cyan-400/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            
-            <div class="relative">
-              <!-- 제품 정보 -->
-              <div class="flex items-center gap-4 mb-8">
-                <div class="relative flex-shrink-0">
-                  ${productThumb}
-                </div>
-                <div class="flex-1 text-left min-w-0">
-                  <h3 class="text-xl lg:text-2xl font-bold text-white mb-1 truncate tracking-tight" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700; letter-spacing: -0.01em;">
-                    ${item.product}
-                  </h3>
-                  <p class="text-sm lg:text-base text-white/60 font-medium" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 500;">
-                    ${item.name}님
-                  </p>
-                </div>
-              </div>
-              
-              <!-- 가격 비교 섹션 -->
-              <div class="space-y-6 mb-8">
-                <!-- 기존 가격 -->
-                <div class="bg-white/5 rounded-2xl p-4 sm:p-5 border border-white/10">
-                  <div class="text-xs sm:text-sm text-white/70 font-medium mb-2 tracking-wide uppercase" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 500; letter-spacing: 0.1em;">
-                    기존 가격
-                  </div>
-                  <div class="text-xl sm:text-2xl lg:text-3xl font-bold text-white/90 tracking-tight" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -0.02em;">
-                    <span class="price-amount">${displayOriginalPrice.toLocaleString('ko-KR')}원</span>
+          <article class="ph-pr-row" data-variant="${variant}">
+            <div class="ph-pr-card ph-pr-left">
+              <div class="ph-pr-report">
+                <div class="ph-pr-report-head">구매판단 리포트 <span>#${num}</span></div>
+                <div class="ph-pr-report-body">
+                  <div class="ph-pr-thumb">${thumb}</div>
+                  <div class="ph-pr-meta">
+                    <p class="ph-pr-product">${safeProduct}</p>
+                    <p class="ph-pr-old">${displayOriginalPrice.toLocaleString('ko-KR')}원</p>
+                    <p class="ph-pr-now" data-count-to="${displayFinalPrice}">${displayFinalPrice.toLocaleString('ko-KR')}원</p>
                   </div>
                 </div>
-                
-                <!-- 화살표 -->
-                <div class="flex items-center justify-center py-1">
-                  <svg class="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
-                  </svg>
-                </div>
-                
-                <!-- 프라이스헌터를 통해 찾은 가격 -->
-                <div class="bg-emerald-500/20 rounded-2xl p-4 sm:p-5 border-2 border-emerald-400/30">
-                  <div class="text-xs sm:text-sm text-emerald-300 font-medium mb-2 tracking-wide uppercase" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 600; letter-spacing: 0.1em;">
-                    프라이스헌터를 통해 찾은 가격
-                  </div>
-                  <div class="text-xl sm:text-2xl lg:text-3xl font-bold text-emerald-300 tracking-tight" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -0.02em;">
-                    <span class="price-amount">${displayFinalPrice.toLocaleString('ko-KR')}원</span>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 절약 정보 -->
-              <div class="pt-4 sm:pt-6 border-t border-white/15">
-                <div class="grid grid-cols-2 gap-3 sm:gap-4">
-                  <div class="text-center bg-white/5 rounded-xl p-3 sm:p-4">
-                    <div class="text-xs sm:text-sm text-white/70 font-medium mb-1 sm:mb-2 tracking-wide uppercase" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 500; letter-spacing: 0.1em;">
-                      절약액
-                    </div>
-                    <div class="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight savings-amount" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -0.02em; color: #10B981;">
-                      <span>${item.savings.toLocaleString('ko-KR')}원</span>
-                    </div>
-                  </div>
-                  <div class="text-center bg-white/5 rounded-xl p-3 sm:p-4">
-                    <div class="text-xs sm:text-sm text-white/70 font-medium mb-1 sm:mb-2 tracking-wide uppercase" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 500; letter-spacing: 0.1em;">
-                      절약률
-                    </div>
-                    <div class="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight savings-rate" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -0.02em; color: #F59E0B;">
-                      <span>-${item.rate > 0 ? item.rate : 0}%</span>
-                    </div>
-                  </div>
+                <div class="ph-pr-diff" data-pop>⚡ ${gap.toLocaleString('ko-KR')}원 차이</div>
+                <div class="ph-pr-checks">
+                  <span>같은 옵션 확인</span>
+                  <span>배송 / 판매처 포함</span>
                 </div>
               </div>
             </div>
-          </div>
-        `;
+            <div class="ph-pr-card ph-pr-right">
+              <div class="ph-pr-who">
+                <div>
+                  <strong>${safeName}님</strong>
+                  <em>확인 후 구매</em>
+                </div>
+                ${dateLabel ? `<time>${dateLabel}</time>` : ''}
+              </div>
+              <p class="ph-pr-price-line">
+                보고 있던 가격 <b>${displayOriginalPrice.toLocaleString('ko-KR')}원</b>
+                <span aria-hidden="true">→</span>
+                확인한 가격 <b class="is-now" data-count-to="${displayFinalPrice}">${displayFinalPrice.toLocaleString('ko-KR')}원</b>
+              </p>
+              ${rightExtra}
+            </div>
+          </article>`;
         }).join('');
 
         cardsContainer.querySelectorAll('img[data-ph-fallbacks]').forEach(function (img) {
           if (window.ReviewProductImages) ReviewProductImages.attachFallbackHandler(img);
         });
+        if (typeof window.initPurchaseReportMotion === 'function') {
+          window.initPurchaseReportMotion(cardsContainer);
+        }
       }
 
       // 숫자가 카드 폭을 넘으면 글자 크기 자동 축소
@@ -3767,12 +3792,19 @@
         cancelHeroNumberAnimation(element);
 
         const useCompactFinal = formattedValue !== null;
+        const writeFigure = (text) => {
+          if (element.id === 'hero-gap-savings' && typeof window.paintSavingsDigits === 'function') {
+            window.paintSavingsDigits(element, String(text));
+            return;
+          }
+          element.textContent = text;
+        };
         const run = () => {
           const animStart = performance.now();
           element.classList.remove('hero-number-count');
           void element.offsetWidth;
           element.classList.add('hero-number-count');
-          element.textContent = start.toLocaleString('ko-KR');
+          writeFigure(start.toLocaleString('ko-KR'));
 
           function update(currentTime) {
             const elapsed = currentTime - animStart;
@@ -3781,9 +3813,9 @@
             const current = Math.floor(start + (end - start) * eased);
 
             if (useCompactFinal && current >= 10000) {
-              element.textContent = formatSavings(current);
+              writeFigure(formatSavings(current));
             } else {
-              element.textContent = current.toLocaleString('ko-KR');
+              writeFigure(current.toLocaleString('ko-KR'));
             }
 
             if (progress < 1) {
@@ -3797,9 +3829,9 @@
                 delete window.__heroNumberAnimFrames[element.id];
               }
               if (useCompactFinal) {
-                element.textContent = formattedValue;
+                writeFigure(formattedValue);
               } else {
-                element.textContent = end.toLocaleString('ko-KR');
+                writeFigure(end.toLocaleString('ko-KR'));
               }
               fitHeroStatNumber(element);
               if (typeof onComplete === 'function') {
@@ -4027,6 +4059,7 @@
           if (input) setTimeout(() => input.focus(), 400);
         }
       }
+      window.scrollToGuestTrial = scrollToGuestTrial;
 
       function goToGuestTrial(url) {
         const trimmed = (url || '').trim();
@@ -4034,6 +4067,7 @@
         if (trimmed) params.set('url', trimmed);
         window.location.href = 'request-lite.html' + (params.toString() ? '?' + params.toString() : '');
       }
+      window.goToGuestTrial = goToGuestTrial;
 
       function bindGuestTrialUi() {
         const splashTrialBtn = document.getElementById('splash-trial-btn');
@@ -4065,14 +4099,30 @@
             }
           });
         }
+
+        document.querySelectorAll('a[href="#guest-trial-section"]').forEach((a) => {
+          if (a.dataset.bound) return;
+          a.dataset.bound = 'true';
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            scrollToGuestTrial();
+          });
+        });
       }
 
       function initSplashScreen() {
         const splashScreen = document.getElementById('splash-screen');
-        let hasSeenSplash = false;
-        try { hasSeenSplash = !!sessionStorage.getItem('ph_splash_seen'); } catch (e) { /* ignore */ }
-        if (hasSeenSplash) {
-          if (splashScreen) splashScreen.style.display = 'none';
+        let seen = false;
+        try { seen = sessionStorage.getItem('ph_splash_seen') === 'true'; } catch (e) { /* ignore */ }
+        if (!splashScreen || seen) {
+          if (splashScreen) {
+            splashScreen.style.display = 'none';
+            splashScreen.classList.remove('show');
+            splashScreen.setAttribute('aria-hidden', 'true');
+          }
+          document.body.classList.remove('splash-active');
+          document.body.style.overflow = '';
+          document.documentElement.style.overflow = '';
           showMainContent();
           bindGuestTrialUi();
           return;
@@ -4116,6 +4166,11 @@
         if (heroSection) {
           // 초기 상태 확인 및 설정 - 스플래시가 완전히 끝날 때까지 숨김
           heroSection.style.visibility = 'visible';
+          if (heroSection.classList.contains('k-hero')) {
+            heroSection.style.transition = 'none';
+            heroSection.style.opacity = '1';
+            heroSection.style.transform = 'none';
+          } else {
           heroSection.style.transition = 'opacity 1.5s cubic-bezier(0.34, 1.56, 0.64, 1), transform 1.5s cubic-bezier(0.34, 1.56, 0.64, 1)';
           
           // 약간의 지연 후 시작하여 스플래시 화면과 자연스럽게 연결
@@ -4125,6 +4180,7 @@
               heroSection.style.transform = 'translateY(0)';
             });
           });
+          }
           
           // 히어로 요소들 순차적 애니메이션
           setTimeout(() => {
@@ -4613,8 +4669,14 @@
       }
     </script>
 
+    <link rel="stylesheet" href="styles/hook.css">
+    <link rel="stylesheet" href="styles/landing.css">
+    <link rel="stylesheet" href="styles/karma-v3.css">
+    <link rel="stylesheet" href="styles/karma-v3-bridge.css">
+    <link rel="stylesheet" href="styles/purchase-report.css">
+    <link rel="stylesheet" href="styles/live-savings.css">
   </head>
-  <body class="ph-home min-h-screen">
+  <body class="ph-home ph-karma-v3 min-h-screen">
     <!-- 강력한 애니메이션 팝업 -->
     <div id="savings-popup" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-hidden="true">
       <div class="popup-container relative max-w-4xl mx-auto px-4">
@@ -4708,757 +4770,265 @@
       </div>
     </div>
 
-    <!-- 상단 고정 헤더 -->
-    <header id="ph-site-header" class="ph-site-header">
-      <div class="ph-header-inner">
-        <a href="index.html" class="ph-logo">
-          <span class="ph-logo-mark" aria-hidden="true">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
-          </span>
-          <span class="ph-logo-text">프라이스헌터</span>
-        </a>
-
-        <nav class="ph-nav" aria-label="주요 메뉴">
-          <a href="#reviews-section">후기</a>
-          <a href="#features-section">기능</a>
-          <a href="#how-it-works-section">이용 방법</a>
-          <a href="#faq-section">FAQ</a>
-          <a href="about.html">브랜드</a>
-        </nav>
-
-        <div class="ph-header-actions">
-          <button id="header-login-btn" class="ph-btn-ghost ph-header-auth-btn" type="button">로그인</button>
-          <a href="register.html" id="header-signup-btn" class="ph-btn-primary ph-header-auth-btn">회원가입</a>
-          <a href="member-dashboard.html" id="header-mypage-btn" class="ph-btn-primary ph-header-auth-btn ph-header-auth-hidden">내 정보</a>
-        </div>
-      </div>
-    </header>
-
-    <!-- 스플래시 랜딩 화면 -->
+    <!-- 첫 화면 소개. 세션당 한 번. -->
     <div id="splash-screen" class="splash-screen splash-premium" style="display: none;" aria-hidden="true">
-      <button id="splash-skip-btn" class="splash-skip-btn" type="button" aria-label="건너뛰기" title="건너뛰기">건너뛰기</button>
+      <button id="splash-skip-btn" class="splash-skip-btn" type="button">건너뛰기</button>
       <div class="splash-ad-stage">
         <div class="splash-ad-bg" id="splash-ad-bg"></div>
-        <div class="splash-ad-vignette" aria-hidden="true"></div>
         <div class="splash-ad-sweep" id="splash-ad-sweep"></div>
-        <div class="splash-ad-progress" aria-hidden="true"><span id="splash-ad-progress-bar"></span></div>
-
         <div class="splash-ad-scene is-active" data-scene="hook1">
-          <span class="splash-ad-eyebrow">프라이스헌터 · 결제 전 확인</span>
-          <p class="splash-ad-hook-line">이 상품,<br><span class="splash-ad-accent-text">지금 사도</span> 괜찮을까요?</p>
-          <p class="splash-ad-hook-sub">더 좋은 조건이 있는지, 옵션은 맞는지 확인해 드립니다</p>
+          <p class="splash-ad-hook-line">보고 있는 상품, <br>최저가일까요?</p>
         </div>
-
         <div class="splash-ad-scene" data-scene="transition">
-          <span class="splash-ad-step">STEP 01</span>
-          <p class="splash-ad-transition-line">쇼핑몰 링크만<br>보내주세요</p>
-          <p class="splash-ad-transition-sub">복사 · 붙여넣기 한 번이면 충분합니다</p>
+          <p class="splash-ad-transition-line">그 페이지 주소를 붙이면 됩니다</p>
         </div>
-
         <div class="splash-ad-scene" data-scene="demo">
           <div class="splash-ad-demo-wrap">
-            <div class="splash-ad-steps-row" aria-hidden="true">
-              <span class="is-active">링크 의뢰</span>
-              <span class="splash-ad-steps-dot"></span>
-              <span>24h 검증</span>
-              <span class="splash-ad-steps-dot"></span>
-              <span>리포트 발송</span>
-            </div>
             <div class="splash-ad-url-bar" id="splash-ad-url-bar">
-              <span class="splash-ad-url-icon" aria-hidden="true">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-              </span>
               <span class="splash-ad-url-text" id="splash-ad-url-text"></span>
               <span class="splash-ad-cursor" id="splash-ad-cursor" aria-hidden="true">|</span>
             </div>
             <div class="splash-ad-loader" id="splash-ad-loader">
-              <span class="splash-ad-loader-ring" aria-hidden="true"></span>
-              <span>가격 · 배송 · 구성품 확인 중</span>
+              <span>같은 옵션을 확인하는 중</span>
+              <span class="splash-ad-loader-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             </div>
             <div class="splash-ad-report" id="splash-ad-report">
-              <div class="splash-ad-report-head">
-                <div class="splash-ad-report-thumb">
-                  <img src="/assets/review-products/박스 손잡이 타공기계.jpg" alt="박스 손잡이 타공기계" width="72" height="72" loading="eager" decoding="async">
-                </div>
-                <div class="splash-ad-report-meta">
-                  <span class="splash-ad-report-badge">실제 검증 사례</span>
-                  <p class="splash-ad-report-title">박스 손잡이 타공기계</p>
-                  <p class="splash-ad-report-user">임OO · 30대 직장인</p>
-                </div>
-              </div>
-              <div class="splash-ad-price-compare">
-                <div class="splash-ad-price-box splash-ad-price-box--before">
-                  <span class="label">요청가</span>
-                  <span class="value">1,850,000원</span>
-                </div>
-                <div class="splash-ad-price-arrow" aria-hidden="true">
-                  <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-                </div>
-                <div class="splash-ad-price-box splash-ad-price-box--after">
-                  <span class="label">최저가</span>
-                  <span class="value">1,290,000원</span>
-                </div>
-              </div>
-              <p class="splash-ad-report-subline">배송비 · 관세 포함 실제 결제 금액 기준</p>
-              <span class="splash-ad-report-savings">절약 560,000원 · 30%</span>
-              <ul class="splash-ad-report-checks">
-                <li>배송비 · 관세 포함 비교</li>
-                <li>구성품 · 판매처 확인</li>
-                <li>구매 조건 검토 완료</li>
-              </ul>
+              <span class="splash-ad-report-badge">예시</span>
+              <p class="splash-ad-report-title">로봇청소기 · 물걸레 키트 포함</p>
+              <p class="splash-ad-report-price">보고 있던 1,248,000원 → <strong>1,089,000원</strong></p>
+              <span class="splash-ad-report-savings">159,000원 차이 · 배송비 포함</span>
             </div>
           </div>
         </div>
-
         <div class="splash-ad-scene" data-scene="brand">
-          <div class="splash-ad-brand-lockup">
-            <span class="ph-logo-mark" aria-hidden="true">
-              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
-            </span>
-            <span class="splash-ad-brand-name">프라이스헌터</span>
+          <p class="splash-ad-brand-logo">프라이스헌터</p>
+          <p class="splash-ad-brand-sub">주소 하나로 가격과 구매 조건을 확인합니다.</p>
+          <button id="splash-trial-btn" class="k-btn k-btn-signal" type="button">무료로 확인하기</button>
+        </div>
+      </div>
+      <div class="splash-ad-progress"><span id="splash-ad-progress-bar"></span></div>
+    </div>
+
+    
+<div aria-hidden="true" class="page-progress"></div><a class="skip" href="#main">본문으로 이동</a><header id="ph-site-header" class="wrap nav ph-site-header"><a class="logo" href="index.html" aria-label="프라이스헌터"><svg aria-hidden="true" fill="none" viewBox="0 0 32 32"><circle cx="13" cy="13" r="9" stroke="currentColor" stroke-width="4"></circle><path d="M20 20L29 29M9 13l3 3 5-6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"></path></svg><span class="logo-text" aria-hidden="true">프라이스헌<span id="admin-hero-teo-trigger">터</span></span></a><nav aria-label="메뉴" class="links"><a href="#how-it-works-section">서비스 소개</a><a href="#reviews-section">이용 사례</a><button id="header-login-btn" class="ph-header-auth-btn" type="button">로그인</button><a href="register.html" id="header-signup-btn" class="ph-header-auth-btn">회원가입</a><a href="member-dashboard.html" id="header-mypage-btn" class="ph-header-auth-btn ph-header-auth-hidden">내 정보</a><a class="btn" href="#guest-trial-section">무료로 확인하기</a></nav></header><main id="main"><section id="hero-section" class="wrap hero k-hero"><div class="copy"><span class="kicker">SHOP SMARTER. BUY BETTER.</span><h1>보고 있는 상품,<br/><em>최저가일까요?</em></h1><p>상품 링크 하나면 충분합니다.<br/>가격부터 구매 조건까지, 프라이스헌터가 확인합니다.</p><a class="btn" href="#guest-trial-section">무료로 확인하기 <span aria-hidden="true">↗</span></a><div class="micro"><svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg> 확인은 무료 · 구매는 자유롭게</div></div><div class="gallery-shell"><div aria-label="상품 카테고리 이미지" class="gallery"><div class="col" style="--duration:64s;--start:-45px;"><div class="motion-track"><div class="motion-group"><div class="tile"><img alt="무선 헤드폰" src="assets/v3/v3-00.webp"/></div><div class="tile"><img alt="라운지 체어" src="assets/v3/v3-01.webp"/></div><div class="tile"><img alt="여행 가방" src="assets/v3/v3-02.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-03.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-04.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-05.webp"/></div></div><div aria-hidden="true" class="motion-group"><div class="tile"><img alt="" src="assets/v3/v3-06.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-07.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-08.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-09.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-10.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-11.webp"/></div></div></div></div><div class="col" style="--duration:73s;--start:-120px;"><div class="motion-track"><div class="motion-group"><div class="tile"><img alt="에스프레소 머신" src="assets/v3/v3-12.webp"/></div><div class="tile"><img alt="테이블 조명" src="assets/v3/v3-13.webp"/></div><div class="tile"><img alt="로봇 청소기" src="assets/v3/v3-14.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-15.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-16.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-17.webp"/></div></div><div aria-hidden="true" class="motion-group"><div class="tile"><img alt="" src="assets/v3/v3-18.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-19.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-20.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-21.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-22.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-23.webp"/></div></div></div></div><div class="col" style="--duration:82s;--start:-12px;"><div class="motion-track"><div class="motion-group"><div class="tile"><img alt="손목시계" src="assets/v3/v3-24.webp"/></div><div class="tile"><img alt="카메라" src="assets/v3/v3-25.webp"/></div><div class="tile"><img alt="기계식 키보드" src="assets/v3/v3-26.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-27.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-28.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-29.webp"/></div></div><div aria-hidden="true" class="motion-group"><div class="tile"><img alt="" src="assets/v3/v3-30.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-31.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-32.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-33.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-34.webp"/></div><div class="tile"><img alt="" src="assets/v3/v3-35.webp"/></div></div></div></div></div><button aria-label="상품 갤러리 움직임 일시정지" aria-pressed="false" class="motion-toggle" type="button"><svg aria-hidden="true" fill="currentColor" height="16" viewbox="0 0 24 24" width="16"><path d="M8 5h3v14H8zm5 0h3v14h-3z"></path></svg><span>일시정지</span></button></div></section><div class="wrap platforms"><small>보고 있는 쇼핑몰에서 그대로</small><b>쿠팡</b><b>NAVER</b><b>Gmarket</b><b>11번가</b><b>옥션</b></div><section class="light intro" id="guest-trial-section"><div class="wrap motion-reveal"><h2>보고 있는 링크를<br/>붙여 주세요.</h2><p>복잡한 검색 대신, 구매에 필요한 정보를 확인해 보세요.</p><form class="form" id="linkform" onsubmit="return false;"><input aria-label="쇼핑몰 상품 링크" id="hero-guest-url" placeholder="https:// 상품 링크를 붙여넣으세요" type="url"/><button class="btn" type="button" id="hero-guest-start-btn">무료로 확인하기 ↗</button></form><div class="status" id="status" role="status"></div><div class="proof"><div><strong>무료</strong><span>기본 상품 확인</span></div><div><strong>동일 상품</strong><span>모델 · 옵션 검토</span></div><div><strong>구매 조건</strong><span>가격 · 배송 · 판매처</span></div></div></div></section><section class="dark how" id="how-it-works-section"><div class="wrap"><div class="center motion-reveal"><div class="section-label">HOW IT WORKS</div><h2>링크 하나면 충분합니다.</h2><p>구매 전 확인부터 결과까지, 어렵지 않게.</p></div><article class="feature"><div class="feature-copy motion-reveal"><div class="step">01 / LINK</div><h3>보고 있는 페이지<br/>그대로.</h3><p>쇼핑몰에서 마음에 드는 상품을 발견했다면, 상품 링크를 복사하세요. 새로운 검색을 시작할 필요는 없습니다.</p><a class="textlink" href="#guest-trial-section">링크로 확인하기 ↗</a></div><div class="stage stage-a motion-stage" data-demo="0"><div class="browser"><div class="browserbar"><i></i><i></i><i></i><span>온라인 쇼핑몰 · 예시 화면</span></div><div class="browserbody"><img alt="헤드폰 연출 이미지" src="assets/v3/v3-36.webp"/><div><small>무선 오버이어 헤드폰</small><strong>329,000원</strong><div class="minibtn demo-copy">상품 링크 복사</div></div></div><div aria-hidden="true" class="copy-chip">✓ 상품 링크 복사 완료 · 예시</div></div></div></article><article class="feature reverse"><div class="feature-copy motion-reveal"><div class="step">02 / CHECK</div><h3>붙여 넣으면, <br/>확인이 시작됩니다.</h3><p>모델, 옵션, 상품 가격부터 배송과 판매처까지. 실제 구매에 필요한 조건을 함께 확인합니다.</p></div><div class="stage stage-b motion-stage" data-demo="1"><div class="paper"><div class="paperhead">프라이스헌터 상품 확인 <span class="tag">화면 예시</span></div><div class="field"><label>상품 링크</label><span>https://shopping.example/item/123</span></div><div class="field"><label>상품명 / 옵션</label><span>무선 오버이어 헤드폰 · 블랙</span></div><div class="field"><label>현재 확인 가격</label><span>329,000원</span></div><div class="minibtn">확인 요청하기</div><div aria-hidden="true" class="scan-meter"><i></i></div></div></div></article><article class="feature"><div class="feature-copy motion-reveal"><div class="step">03 / REPORT</div><h3>같은 조건으로, <br/>답을 받아보세요.</h3><p>더 저렴한 후보가 있는지, 같은 상품과 옵션인지 확인한 결과를 정리합니다. 구매 여부는 직접 선택하세요.</p><a class="textlink" href="#reviews-section">구매 사례 보기 ↗</a></div><div class="stage stage-c motion-stage" data-demo="2"><div class="paper"><div class="paperhead">구매판단 리포트 <span class="tag">가격 예시</span></div><div class="reportrow"><img alt="헤드폰 예시" src="assets/v3/v3-37.webp"/><div><small>무선 오버이어 헤드폰</small><div class="old">329,000원</div><div aria-label="259,000원 (예시)" class="price" data-price="259000">259,000원</div></div></div><div class="diff">70,000원 가격 차이 · 약 21%</div><div class="line">동일 모델 / 옵션 <b>확인 예시</b></div><div class="line">배송 / 판매처 <b>검토 항목</b></div></div></div></article><a id="hero-chrome-store-btn" class="textlink" style="display:block;text-align:center;margin-top:28px;color:#b9bcb5;font-weight:700;font-size:14px" href="https://chromewebstore.google.com/">쇼핑몰 페이지에서도 같은 창</a></div></section><section class="light notify"><div class="wrap notify-inner"><div class="motion-reveal"><div class="section-label" style="color:#697348">NOTIFICATION</div><h2>도착은 카카오로.</h2><p>결과가 준비되면 안내를 받고, <br/>정리된 구매 정보를 확인하세요.</p></div><div class="chatstage motion-stage" data-demo="3"><div class="phone"><div class="screen"><small>프라이스헌터 알림 · 예시</small><div class="chat"><div class="chathead">카카오톡 알림</div><b>확인이 끝났습니다.</b>상품의 비교 결과와 구매 조건을 확인해 주세요.<div class="chatlink">리포트 확인하기</div></div></div></div></div></div></section><section class="dark mission"><div class="wrap motion-reveal"><div class="section-label">OUR MISSION</div><h2>가격까지 확인하지만,<br/><span>가격만 보지는 않습니다.</span></h2><a class="btn" href="#guest-trial-section">무료로 확인하기 ↗</a></div></section>
+<section id="reviews-section" class="light examples">
+  <span id="cases"></span>
+  <div class="wrap">
+    <div class="center motion-reveal ph-pr-head">
+      <div class="section-label" style="color:#697348">PURCHASE REPORT</div>
+      <h2>고객이 확인한 구매</h2>
+      <p>링크를 보낸 뒤 받은 구매판단입니다. 금액은 실제 확인 결과입니다.</p>
+    </div>
+    <div id="hero-recent-savings" class="ph-report-grid motion-reveal">
+      <div id="hero-savings-cards"></div>
+    </div>
+    <div class="center" style="margin-top:28px">
+      <button type="button" id="hero-reviews-more-btn" class="btn" style="background:#191b1b;color:#fff">
+        <span data-label>실제 후기 더보기</span><span class="ph-pr-cta-arrow" aria-hidden="true">→</span>
+      </button>
+      <p style="margin-top:14px"><a href="more-reviews.html">전체 후기 보기 →</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="ph-total-savings" class="ph-ls dark" hidden>
+  <div class="ph-ls-shell">
+    <div class="ph-ls-panel">
+      <div class="ph-ls-grid" aria-hidden="true"></div>
+      <div class="ph-ls-ambient" aria-hidden="true"></div>
+      <div class="ph-ls-inner">
+        <div class="ph-ls-top">
+          <div class="ph-ls-brand">PRICEHUNTER IMPACT</div>
+          <div class="ph-ls-report">SAVINGS REPORT</div>
+        </div>
+        <div class="ph-ls-copy">
+          <p class="ph-ls-eyebrow">같은 상품, 더 나은 가격.</p>
+          <h2>더 나은 구매가 만든 차이.</h2>
+        </div>
+        <div class="ph-ls-board">
+          <div id="hero-gap-savings" class="ph-ls-flaps" aria-live="polite">0</div>
+          <span class="ph-ls-unit">원</span>
+        </div>
+        <p class="ph-ls-updated"><span id="hero-gap-updated">집계 중</span></p>
+        <div class="ph-ls-divider" aria-hidden="true"></div>
+        <div class="ph-ls-stats">
+          <div>
+            <div class="ph-ls-stat-rate"><span id="hero-gap-rate">0</span><span>%</span></div>
+            <div class="ph-ls-stat-label">평균 절약률</div>
           </div>
-          <p class="splash-ad-brand-sub">사려는 상품, 링크만 보내주세요 · 최대 24시간 안에 결과</p>
-          <button type="button" id="splash-trial-btn" class="splash-ad-trial-btn">상품 링크 보내기</button>
+          <div>
+            <div class="ph-ls-stat-en">Better Price.</div>
+            <div class="ph-ls-stat-sub">더 나은 구매의 결과</div>
+          </div>
+        </div>
+        <div class="ph-ls-foot">
+          <p>가격까지 확인하지만, 가격만 보지는 않습니다.</p>
+          <p class="ph-ls-en">Every purchase deserves a better decision.</p>
+        </div>
+        <div class="ph-ls-hidden-ids" id="hero-gap-savings-hero" aria-hidden="true">
+          <span id="hero-total-original">0</span>
+          <span id="hero-total-final">0</span>
         </div>
       </div>
     </div>
+  </div>
+</section>
+<section class="light faq"><div class="wrap faqinner motion-reveal"><h2>자주 묻는 질문</h2><details><summary>서비스 이용료가 있나요?</summary><p>기본 상품 확인은 무료로 안내됩니다. 별도 서비스는 실제 운영 조건을 확인해 주세요.</p></details><details><summary>어떤 상품을 확인할 수 있나요?</summary><p>온라인 쇼핑몰 상품 링크를 제출할 수 있으며 상품에 따라 확인 가능 여부가 달라집니다.</p></details><details><summary>결과는 어떻게 받나요?</summary><p>확인 완료 안내 후 구매판단 리포트를 확인하는 방식입니다.</p></details><details><summary>더 저렴한 상품이 없으면 어떻게 되나요?</summary><p>더 낮은 가격을 보장하지 않으며, 확인 가능한 구매 조건과 결과를 참고해 선택할 수 있습니다.</p></details></div></section></main>
 
-    <!-- 히어로 섹션 -->
-    <section id="hero-section" class="relative w-full flex flex-col items-center justify-center text-center px-4 overflow-hidden" style="opacity: 0; visibility: hidden; transform: translateY(50px);">
-      <div class="ph-hero-glow absolute inset-0 pointer-events-none z-0"></div>
-      
-      <!-- Hero 콘텐츠 -->
-      <div class="relative z-10 max-w-7xl mx-auto flex flex-col items-center justify-center w-full text-center py-8">
-        <!-- 메인 타이틀 -->
-        <div id="hero-title" class="hero-element text-center mb-8 sm:mb-10 hero-title-animate">
-          <div class="ph-hero-badge">
-            <span class="ph-hero-badge-dot"></span>
-            <span>프라이스헌<span id="admin-hero-teo-trigger" style="cursor: default; user-select: none; display: inline;">터</span> · 결제 전 확인</span>
-          </div>
-          <h1 class="mb-5 leading-tight tracking-tight px-2">
-            <span class="ph-hero-legal">주식회사 프라이스헌터</span>
-            <span class="block ph-hero-gradient">사려는 상품,</span>
-            <span class="block mt-2 ph-hero-brand hero-brand-name">링크만 보내주세요</span>
-          </h1>
-          <p class="mt-2 text-base sm:text-lg md:text-xl max-w-2xl mx-auto leading-relaxed px-2">
-            가격·옵션·배송·판매처를 확인해<br class="sm:hidden">
-            더 좋은 조건이 있는지, <span class="text-emerald-400 font-semibold">지금 구매해도 괜찮은지</span> 알려드립니다.
-          </p>
-          <p class="mt-3 text-sm sm:text-base font-semibold px-2" style="color: var(--ph-text-muted);">가격까지 확인하지만, 가격만 보지는 않습니다.</p>
-          <div class="ph-trust-pills">
-            <span class="ph-trust-pill">가전 · IT</span>
-            <span class="ph-trust-pill">가구 · 인테리어</span>
-            <span class="ph-trust-pill">해외 직구</span>
-          </div>
-        </div>
+<script>
+      (function () {
+        var cfg = window.PH_EXTENSION_STORE || {};
+        var url = (cfg.chromeWebStoreUrl || '').trim();
+        var btn = document.getElementById('hero-chrome-store-btn');
+        if (!btn || !url) return;
+        btn.href = url;
+        btn.setAttribute('target', '_blank');
+        btn.setAttribute('rel', 'noopener noreferrer');
+      })();
 
-        <!-- 가격 갭 통계 - 의뢰가 → 찾은가 -->
-        <div id="hero-stats" class="hero-element w-full max-w-5xl mx-auto px-2 sm:px-4 mb-8 sm:mb-12 md:mb-16" style="display: none !important;">
-          <div class="hero-gap-card hero-stats-pulse-emerald group relative overflow-hidden bg-white/12 backdrop-blur-xl rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-10 lg:p-12 border-2 border-emerald-400/50 shadow-[0_12px_48px_0_rgba(16,185,129,0.4)] hover:bg-white/18 hover:border-emerald-400/70 hover:shadow-[0_20px_80px_0_rgba(16,185,129,0.5)] transition-all duration-500 hover:-translate-y-1" style="opacity: 1 !important; visibility: visible !important;">
-            <div class="absolute inset-0 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-emerald-400/20 via-emerald-300/12 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            <div class="hero-stat-inner relative z-10 w-full">
-              <div class="hero-gap-header">
-                <div class="hero-gap-header-top">
-                  <span class="hero-gap-title">전체 고객 의뢰 누적 합계</span>
-                  <span class="hero-gap-live-badge" aria-live="polite">
-                    <span class="hero-gap-live-dot" aria-hidden="true"></span>
-                    실시간 반영 중
-                  </span>
-                </div>
-                <p class="hero-gap-subtitle">
-                  <span class="hero-gap-updated" id="hero-gap-updated">업데이트 대기 중</span>
-                </p>
-              </div>
-              <div class="hero-gap-row">
-                <div class="hero-gap-col hero-gap-col--original hero-gap-col--animate">
-                  <div class="hero-gap-label">누적 요청 가격</div>
-                  <div class="hero-stat-value-row">
-                    <span id="hero-total-original" class="hero-stat-number hero-stat-number--savings hero-number-count">0</span><span class="hero-stat-unit">원</span>
-                  </div>
-                </div>
-                <div class="hero-gap-flow" aria-hidden="true">
-                  <div class="hero-gap-flow-track">
-                    <span class="hero-gap-flow-dot"></span>
-                  </div>
-                  <div class="hero-gap-arrow">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
-                    </svg>
-                  </div>
-                </div>
-                <div class="hero-gap-col hero-gap-col--final hero-gap-col--animate">
-                  <div class="hero-gap-label">누적 검증 가격</div>
-                  <div class="hero-stat-value-row">
-                    <span id="hero-total-final" class="hero-stat-number hero-stat-number--savings hero-number-count">0</span><span class="hero-stat-unit">원</span>
-                  </div>
-                </div>
-              </div>
-              <div class="hero-gap-savings-hero" id="hero-gap-savings-hero">
-                <div class="hero-gap-savings-shimmer" aria-hidden="true"></div>
-                <div class="hero-gap-sparkles" aria-hidden="true">
-                  <span></span><span></span><span></span><span></span><span></span>
-                </div>
-                <div class="hero-gap-savings-label">누적 절약금액</div>
-                <div class="hero-stat-value-row hero-gap-savings-value-row">
-                  <span id="hero-gap-savings" class="hero-stat-number hero-stat-number--hero-savings hero-number-count">0</span><span class="hero-stat-unit hero-gap-savings-unit">원</span>
-                </div>
-                <div class="hero-gap-rate-meta">
-                  평균 <span id="hero-gap-rate" class="hero-gap-rate">0</span>% 절약
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      (function () {
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var nodes = document.querySelectorAll('.k-criteria, .k-check, .k-use-row, .k-result, .k-mission, .k-reviews, .k-savings, .k-visual');
+        nodes.forEach(function (el, i) {
+          el.classList.add('k-reveal');
+          el.style.setProperty('--k-d', (i % 6) * 70 + 'ms');
+          if (reduce) el.classList.add('is-in');
+        });
+        if (!reduce && 'IntersectionObserver' in window) {
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-in');
+                io.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
+          nodes.forEach(function (el) { io.observe(el); });
+        } else {
+          nodes.forEach(function (el) { el.classList.add('is-in'); });
+        }
 
-        <!-- 메인 CTA 버튼 -->
-        <div class="hero-parent-container flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4 mt-8">
-          <div id="hero-buttons-container" class="hero-element flex flex-col items-center justify-center w-full gap-4" style="animation: fadeIn 0.8s ease-out 1.6s both; opacity: 0;">
-            <a href="request-lite.html"
-              class="hero-button-pulse hero-cta-primary group px-6 sm:px-8 md:px-10 lg:px-14 py-4 sm:py-5 md:py-6 text-base sm:text-lg md:text-xl lg:text-2xl font-bold rounded-xl sm:rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-300/60 text-center w-full sm:w-auto min-h-[48px] sm:min-h-[56px]"
-              style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700;"
-              aria-label="상품 링크 보내기">
-              <span class="hero-cta-surface" aria-hidden="true"></span>
-              <span class="relative z-[2] flex items-center justify-center gap-3">
-                <span>상품 링크 보내기</span>
-                <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
-                </svg>
-              </span>
-            </a>
-            <a href="#reviews-section"
-              class="hero-cta-secondary group px-6 sm:px-8 md:px-10 lg:px-14 py-4 sm:py-5 md:py-6 text-base sm:text-lg md:text-xl lg:text-2xl font-bold rounded-xl sm:rounded-2xl focus:outline-none text-center w-full sm:w-auto min-h-[48px] sm:min-h-[56px]"
-              style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700;">
-              <span class="relative z-[2] flex items-center justify-center gap-3">
-                <span>실제 후기 사례 보기</span>
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-              </span>
-            </a>
-          </div>
+        window.paintSavingsDigits = function (el, text) {
+          text = String(text || '').replace(/\s/g, '');
+          var nodes = el.querySelectorAll(':scope > .k-digit, :scope > .k-sep');
+          if (nodes.length === text.length && nodes.length) {
+            for (var i = 0; i < text.length; i++) {
+              if (nodes[i].textContent !== text.charAt(i)) {
+                nodes[i].textContent = text.charAt(i);
+                nodes[i].classList.remove('is-tick');
+                void nodes[i].offsetWidth;
+                nodes[i].classList.add('is-tick');
+              }
+            }
+            return;
+          }
+          var frag = document.createDocumentFragment();
+          for (var j = 0; j < text.length; j++) {
+            var ch = text.charAt(j);
+            var node = document.createElement('span');
+            if (ch === ',' || ch === '.') node.className = 'k-sep';
+            else if (/\d/.test(ch)) node.className = 'k-digit';
+            else node.className = 'k-digit k-digit-unit';
+            node.textContent = ch;
+            frag.appendChild(node);
+          }
+          el.replaceChildren(frag);
+        };
+        var savingsEl = document.getElementById('hero-gap-savings');
+        if (savingsEl && savingsEl.textContent) {
+          window.paintSavingsDigits(savingsEl, savingsEl.textContent);
+        }
 
-          <!-- 게스트 무료 의뢰 -->
-          <div id="guest-trial-section" class="hero-element w-full max-w-2xl mx-auto mt-8 px-0" style="animation: fadeIn 0.8s ease-out 1.8s both; opacity: 0;">
-            <div class="guest-trial-bar text-left">
-              <p class="text-sm sm:text-base text-center mb-3 font-medium" style="color: var(--ph-text-muted);">
-                <span class="text-emerald-400 font-semibold">무료</span> · 카카오로 3초 시작 · 최대 24시간 안에 결과
-              </p>
-              <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
-                <div class="ph-input-wrap flex-1">
-                  <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                  <input type="url" id="hero-guest-url" placeholder="쇼핑몰 링크 붙여넣기..."
-                    class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base min-w-0"
-                    aria-label="쇼핑몰 상품 링크" />
-                </div>
-                <button type="button" id="hero-guest-start-btn"
-                  class="flex-shrink-0 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-sm sm:text-base transition shadow-lg whitespace-nowrap">
-                  상품 링크 보내기
-                </button>
-              </div>
-              <p class="text-sm text-center mt-2.5" style="color: var(--ph-text-muted);">쿠팡 · 네이버 · 11번가 · G마켓 · 옥션 · 해외몰 · <a href="result.html?demo=1" class="underline font-semibold text-emerald-300 hover:text-emerald-200">예시 결과 보기</a></p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 크롬 확장 — 3단계 빠른 시작 (히어로 바로 다음) -->
-    <section id="extension-quickstart-section" class="ph-section ph-ext-quickstart">
-      <div class="ph-section-inner">
-        <div class="text-center mb-10">
-          <span class="ph-section-label">Chrome Extension</span>
-          <h2 class="ph-section-title">쇼핑몰에서 바로 의뢰하기</h2>
-          <p class="ph-section-desc">쿠팡·네이버·11번가·G마켓·옥션 <strong>5대 오픈마켓 전체</strong>에서 링크·가격·옵션이 자동으로 채워집니다.</p>
-        </div>
-
-        <div class="ph-ext-quickstart-grid">
-          <article class="ph-ext-quickstart-step">
-            <div class="ph-ext-quickstart-num">1</div>
-            <h3>Chrome에 추가</h3>
-            <p>웹스토어에서 PriceHunter를 설치합니다. 무료이며 카드 등록이 필요 없습니다.</p>
-          </article>
-          <article class="ph-ext-quickstart-step">
-            <div class="ph-ext-quickstart-num">2</div>
-            <h3>상품·옵션 선택</h3>
-            <p>쿠팡 · 네이버(스마트·브랜드) · 11번가 · G마켓 · 옥션 상품 페이지에서 평소처럼 옵션을 고릅니다.</p>
-          </article>
-          <article class="ph-ext-quickstart-step">
-            <div class="ph-ext-quickstart-num">3</div>
-            <h3>우측 하단 버튼 클릭</h3>
-            <p>화면 <strong>우측 하단</strong>의 <strong>「구매판단 의뢰」</strong> 버튼을 누르면 의뢰 폼이 자동 입력됩니다.</p>
-          </article>
-        </div>
-
-        <div class="ph-ext-quickstart-visual" aria-hidden="true">
-          <div class="ph-ext-demo-stage">
-            <div class="ph-ext-browser-stack">
-            <div class="ph-ext-browser ph-ext-browser--naver">
-              <div class="ph-ext-browser-chrome">
-                <span class="ph-ext-dot ph-ext-dot--red"></span>
-                <span class="ph-ext-dot ph-ext-dot--yellow"></span>
-                <span class="ph-ext-dot ph-ext-dot--green"></span>
-                <div class="ph-ext-browser-url">smartstore.naver.com/main/products/4829103847</div>
-              </div>
-              <div class="ph-ext-naver-storebar">
-                <span class="ph-ext-naver-badge">STORE</span>
-                <span class="ph-ext-naver-storename">테크라이프 공식스토어</span>
-              </div>
-              <div class="ph-ext-browser-body ph-ext-naver-body">
-                <div class="ph-ext-naver-layout">
-                  <div class="ph-ext-naver-gallery">
-                    <div class="ph-ext-naver-main-img">
-                      <img src="/assets/review-products/무선 차량 청소기.jpg" alt="ONSON 무선 차량 청소기" width="160" height="160" loading="lazy" decoding="async">
-                    </div>
-                    <div class="ph-ext-naver-thumbs">
-                      <span class="ph-ext-naver-thumb ph-ext-naver-thumb--on"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                      <span class="ph-ext-naver-thumb"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                      <span class="ph-ext-naver-thumb"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                    </div>
-                  </div>
-                  <div class="ph-ext-naver-detail">
-                    <p class="ph-ext-naver-title">ONSON 무선 차량 청소기 MAX (고속충전·국내 정품)</p>
-                    <div class="ph-ext-naver-price-row">
-                      <span class="ph-ext-naver-discount">32%</span>
-                      <strong class="ph-ext-naver-price">89,900</strong><span class="ph-ext-naver-won">원</span>
-                      <span class="ph-ext-naver-origin">132,000원</span>
-                    </div>
-                    <p class="ph-ext-naver-ship">무료배송 · 오늘출발 · 네이버페이 적립</p>
-                    <div class="ph-ext-naver-select">
-                      <span class="ph-ext-naver-select-label">옵션 선택</span>
-                      <span class="ph-ext-naver-select-caret">▾</span>
-                      <div class="ph-ext-naver-dropdown">
-                        <span>기본형 (본체만)</span>
-                        <span class="ph-ext-naver-dropdown-pick">프로 (+ 거치대)</span>
-                        <span>풀세트 (+ 브러시 2종)</span>
-                      </div>
-                    </div>
-                    <div class="ph-ext-naver-cartline">
-                      <span class="ph-ext-naver-cartline-name">프로 (+ 거치대)</span>
-                      <div class="ph-ext-naver-cartline-meta">
-                        <span class="ph-ext-naver-qty"><em>−</em> 1 <em>+</em></span>
-                        <span class="ph-ext-naver-cartline-price">89,900원</span>
-                      </div>
-                    </div>
-                    <div class="ph-ext-naver-total">
-                      <span>총 상품 금액</span>
-                      <strong>89,900원</strong>
-                    </div>
-                    <div class="ph-ext-naver-btns">
-                      <span class="ph-ext-naver-btn ph-ext-naver-btn--cart">장바구니</span>
-                      <span class="ph-ext-naver-btn ph-ext-naver-btn--buy">구매하기</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="ph-ext-fab-zone">
-                  <div class="ph-ext-fab-ring ph-ext-fab-ring--1"></div>
-                  <div class="ph-ext-fab-ring ph-ext-fab-ring--2"></div>
-                  <div class="ph-ext-mock-fab">
-                    <span class="ph-ext-mock-fab-icon">🎯</span>
-                    <span class="ph-ext-mock-fab-text"><span class="ph-ext-fab-text-full">구매판단 의뢰</span><span class="ph-ext-fab-text-short">의뢰</span></span>
-                  </div>
-                  <div class="ph-ext-cursor">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                      <path d="M5 3l14 9-6.5 1.5L10 20 5 3z" fill="#1e293b" stroke="#fff" stroke-width="1.2"/>
-                    </svg>
-                  </div>
-                  <div class="ph-ext-pointer-label">우측 하단 버튼</div>
-                </div>
-              </div>
-            </div>
-
-            <div class="ph-ext-browser ph-ext-browser--coupang">
-              <div class="ph-ext-browser-chrome">
-                <span class="ph-ext-dot ph-ext-dot--red"></span>
-                <span class="ph-ext-dot ph-ext-dot--yellow"></span>
-                <span class="ph-ext-dot ph-ext-dot--green"></span>
-                <div class="ph-ext-browser-url">www.coupang.com/vp/products/7385224234</div>
-              </div>
-              <div class="ph-ext-naver-storebar ph-ext-coupang-storebar">
-                <span class="ph-ext-coupang-badge">로켓</span>
-                <span class="ph-ext-naver-storename">쿠팡 · 로켓와우</span>
-              </div>
-              <div class="ph-ext-browser-body ph-ext-naver-body">
-                <div class="ph-ext-naver-layout">
-                  <div class="ph-ext-naver-gallery">
-                    <div class="ph-ext-naver-main-img">
-                      <img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="160" height="160" loading="lazy" decoding="async">
-                    </div>
-                    <div class="ph-ext-naver-thumbs">
-                      <span class="ph-ext-naver-thumb ph-ext-naver-thumb--on"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                      <span class="ph-ext-naver-thumb"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                      <span class="ph-ext-naver-thumb"><img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"></span>
-                    </div>
-                  </div>
-                  <div class="ph-ext-naver-detail">
-                    <p class="ph-ext-naver-title">ONSON 무선 차량 청소기 MAX (고속충전·국내 정품)</p>
-                    <div class="ph-ext-naver-price-row">
-                      <span class="ph-ext-naver-discount ph-ext-coupang-discount">32%</span>
-                      <strong class="ph-ext-naver-price">89,900</strong><span class="ph-ext-naver-won">원</span>
-                      <span class="ph-ext-naver-origin">132,000원</span>
-                    </div>
-                    <p class="ph-ext-naver-ship">로켓배송 · 내일(화) 도착보장 · 쿠팡캐시 적립</p>
-                    <div class="ph-ext-naver-select ph-ext-coupang-select">
-                      <span class="ph-ext-naver-select-label">옵션 선택</span>
-                      <span class="ph-ext-naver-select-caret">▾</span>
-                      <div class="ph-ext-naver-dropdown">
-                        <span>기본형 (본체만)</span>
-                        <span class="ph-ext-naver-dropdown-pick ph-ext-coupang-dropdown-pick">프로 (+ 거치대)</span>
-                        <span>풀세트 (+ 브러시 2종)</span>
-                      </div>
-                    </div>
-                    <div class="ph-ext-naver-cartline">
-                      <span class="ph-ext-naver-cartline-name">프로 (+ 거치대)</span>
-                      <div class="ph-ext-naver-cartline-meta">
-                        <span class="ph-ext-naver-qty"><em>−</em> 1 <em>+</em></span>
-                        <span class="ph-ext-naver-cartline-price">89,900원</span>
-                      </div>
-                    </div>
-                    <div class="ph-ext-naver-total">
-                      <span>총 상품 금액</span>
-                      <strong class="ph-ext-coupang-total">89,900원</strong>
-                    </div>
-                    <div class="ph-ext-naver-btns">
-                      <span class="ph-ext-naver-btn ph-ext-naver-btn--cart">장바구니</span>
-                      <span class="ph-ext-naver-btn ph-ext-naver-btn--buy ph-ext-coupang-btn--buy">바로구매</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="ph-ext-fab-zone">
-                  <div class="ph-ext-fab-ring ph-ext-fab-ring--1"></div>
-                  <div class="ph-ext-fab-ring ph-ext-fab-ring--2"></div>
-                  <div class="ph-ext-mock-fab">
-                    <span class="ph-ext-mock-fab-icon">🎯</span>
-                    <span class="ph-ext-mock-fab-text"><span class="ph-ext-fab-text-full">구매판단 의뢰</span><span class="ph-ext-fab-text-short">의뢰</span></span>
-                  </div>
-                  <div class="ph-ext-cursor">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                      <path d="M5 3l14 9-6.5 1.5L10 20 5 3z" fill="#1e293b" stroke="#fff" stroke-width="1.2"/>
-                    </svg>
-                  </div>
-                  <div class="ph-ext-pointer-label">우측 하단 버튼</div>
-                </div>
-              </div>
-            </div>
-            </div>
-
-            <!-- PriceHunter 의뢰 → 리포트 패널 -->
-            <div class="ph-ext-ph-panel">
-              <div class="ph-ext-ph-brand">
-                <span class="ph-ext-ph-logo">🎯</span>
-                <span class="ph-ext-ph-name">PriceHunter</span>
-              </div>
-              <div class="ph-ext-form-header">
-                <span class="ph-ext-form-badge">자동 입력</span>
-                구매판단 리포트 의뢰
-              </div>
-              <div class="ph-ext-form-malls" aria-hidden="true">
-                <span class="ph-ext-form-malls-label">5대 오픈마켓 전체 지원</span>
-                <div class="ph-ext-form-mall-chips">
-                  <span class="ph-ext-form-mall-chip">쿠팡</span>
-                  <span class="ph-ext-form-mall-chip">네이버</span>
-                  <span class="ph-ext-form-mall-chip">11번가</span>
-                  <span class="ph-ext-form-mall-chip">G마켓</span>
-                  <span class="ph-ext-form-mall-chip">옥션</span>
-                </div>
-              </div>
-              <div class="ph-ext-form-fields">
-                <div class="ph-ext-form-row">
-                  <span class="ph-ext-form-key">상품 링크</span>
-                  <div class="ph-ext-form-val">
-                    <span class="ph-ext-form-text ph-ext-form-text--1 ph-ext-form-link--naver">smartstore.naver.com/…/4829103847</span>
-                    <span class="ph-ext-form-text ph-ext-form-text--1 ph-ext-form-link--coupang">www.coupang.com/vp/products/…</span>
-                  </div>
-                </div>
-                <div class="ph-ext-form-row">
-                  <span class="ph-ext-form-key">선택 옵션</span>
-                  <div class="ph-ext-form-val">
-                    <span class="ph-ext-form-text ph-ext-form-text--2">프로 (+ 거치대) × 1</span>
-                  </div>
-                </div>
-                <div class="ph-ext-form-row">
-                  <span class="ph-ext-form-key">확인 가격</span>
-                  <div class="ph-ext-form-val">
-                    <span class="ph-ext-form-text ph-ext-form-text--3">89,900원</span>
-                  </div>
-                </div>
-              </div>
-              <div class="ph-ext-form-submit">의뢰하기 →</div>
-              <div class="ph-ext-report-loading">
-                <span class="ph-ext-report-loading-spinner" aria-hidden="true"></span>
-                리포트 생성 중…
-              </div>
-            </div>
-
-            <!-- 구매판단 리포트 — 전체 화면 결과 -->
-            <div class="ph-ext-report-screen">
-              <div class="ph-ext-report-screen-card">
-                <div class="ph-ext-report-screen-top">
-                  <span class="ph-ext-report-screen-badge">✓ 리포트 발행</span>
-                  <span class="ph-ext-report-screen-time">24h 이내 · 이메일 발송</span>
-                </div>
-                <h3 class="ph-ext-report-screen-title">최저가를 찾았어요</h3>
-                <div class="ph-ext-report-screen-product">
-                  <img src="/assets/review-products/무선 차량 청소기.jpg" alt="" width="56" height="56" loading="lazy" decoding="async">
-                  <div>
-                    <p>ONSON 무선 차량 청소기 MAX</p>
-                    <span>프로 (+ 거치대) × 1 · 동일 정품</span>
-                  </div>
-                </div>
-                <div class="ph-ext-report-best ph-ext-rpt-row--1">
-                  <div class="ph-ext-report-best-head">
-                    <span class="ph-ext-report-best-tag">최저가 판매처</span>
-                    <span class="ph-ext-report-best-seller">공식 판매처 · 정품 확인</span>
-                  </div>
-                  <div class="ph-ext-report-best-price">
-                    <strong>76,500<em>원</em></strong>
-                    <span class="ph-ext-report-best-was">보고 계신 가격 89,900원</span>
-                  </div>
-                  <div class="ph-ext-report-best-save ph-ext-rpt-row--2">13,400원 (15%) 더 저렴</div>
-                </div>
-                <div class="ph-ext-report-screen-verdict ph-ext-rpt-row--3">
-                  <span>한 줄 결론</span>
-                  <strong>동일 옵션·정품 확인 완료. 여기서 사면 가장 쌉니다.</strong>
-                </div>
-                <div class="ph-ext-report-actions ph-ext-rpt-row--4">
-                  <div class="ph-ext-report-screen-cta ph-ext-report-screen-cta--primary">최저가 판매처로 바로가기 →</div>
-                  <div class="ph-ext-report-screen-cta ph-ext-report-screen-cta--ghost">PriceHunter로 대신 주문</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p class="ph-ext-quickstart-caption">5대 오픈마켓 어디서든 의뢰 → <strong>가장 싼 곳 딱 한 곳</strong>을 찾아 바로 안내해 드립니다</p>
-        </div>
-
-        <div class="ph-ext-quickstart-cta">
-          <a id="hero-chrome-store-btn" href="chrome-extension/README.md"
-            class="ph-ext-chrome-btn"
-            target="_blank" rel="noopener noreferrer">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
-            Chrome에 추가하기 — 무료
-          </a>
-          <p class="ph-ext-quickstart-malls">쿠팡 · 네이버(스마트·브랜드) · 11번가 · G마켓 · 옥션</p>
-        </div>
-        <script>
-          (function () {
-            var cfg = window.PH_EXTENSION_STORE || {};
-            var url = (cfg.chromeWebStoreUrl || '').trim();
-            var btn = document.getElementById('hero-chrome-store-btn');
-            if (!btn || !url) return;
-            btn.href = url;
-            btn.textContent = '';
-            btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg> Chrome 웹스토어에서 설치';
-          })();
-        </script>
-      </div>
-    </section>
-
-    <!-- 실제 후기 사례 섹션 -->
-    <section id="reviews-section" class="ph-section" style="background: var(--ph-bg-elevated); padding-top: 2rem;">
-      <div class="ph-section-inner">
-        <div class="text-center mb-10">
-          <span class="ph-section-label">Reviews</span>
-          <h2 class="ph-section-title">실제 후기 사례</h2>
-          <p class="ph-section-desc">승인된 고객 후기를 바탕으로 검증된 절약 실적입니다.</p>
-        </div>
-        <div id="hero-recent-savings" class="hero-element w-full max-w-6xl mx-auto mb-8 px-4">
-          <div id="hero-savings-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-            <!-- 동적으로 생성됨 -->
-          </div>
-        </div>
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button type="button"
-            id="hero-reviews-more-btn"
-            class="hero-cta-secondary group px-8 py-3.5 text-base font-bold rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-300/50 text-center min-h-[48px]"
-            style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700;">
-            <span class="relative z-[2] flex items-center justify-center gap-2">
-              <span data-label>실제 후기 더보기</span>
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </span>
-          </button>
-          <a href="more-reviews.html"
-            class="ph-btn-ghost px-8 py-3.5 text-base font-semibold rounded-xl"
-            style="display: inline-flex; align-items: center; gap: 0.5rem;">
-            전체 후기 보기
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-            </svg>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- 기능 소개 -->
-    <section id="features-section" class="ph-section" style="background: var(--ph-bg-elevated);">
-      <div class="ph-section-inner text-center">
-        <span class="ph-section-label">Features</span>
-        <h2 class="ph-section-title">구매 전, 이렇게 검증합니다</h2>
-        <p class="ph-section-desc">즉시 AI 비교가 아닌, 사람이 확인한 구매판단 리포트를 제공합니다.</p>
-        <div class="ph-features-grid">
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
-            <h3>링크만으로 의뢰</h3>
-            <p>쇼핑몰 URL과 옵션만 보내면 24시간 이내 검증 리포트를 받습니다.</p>
-          </article>
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg></div>
-            <h3>24h 구매판단 리포트</h3>
-            <p>배송·옵션·구성품·판매처를 종합 검증한 정밀 리포트를 이메일로 받습니다.</p>
-          </article>
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg></div>
-            <h3>실구매가 비교</h3>
-            <p>배송비·관세·카드할인까지 포함한 실제 결제 금액을 비교합니다.</p>
-          </article>
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
-            <h3>판매처·옵션 검증</h3>
-            <p>스마트스토어 신뢰도, 옵션 동일성, 구성품 차이까지 확인합니다.</p>
-          </article>
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
-            <h3>무료 · 카카오로 3초 시작</h3>
-            <p>카카오·Google 계정으로 바로 시작하고, 결과는 카카오톡·이메일 링크로 바로 확인합니다.</p>
-          </article>
-          <article class="ph-feature-card">
-            <div class="ph-feature-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg></div>
-            <h3>크롬 확장</h3>
-            <p>상품 페이지 <strong>우측 하단 「구매판단 의뢰」</strong> 버튼으로 가격·옵션을 자동 입력합니다.</p>
-          </article>
-        </div>
-        <p class="mt-8 text-sm text-center" style="color: var(--ph-text-muted);">
-          5대 오픈마켓(쿠팡·네이버·11번가·G마켓·옥션)에서 바로 의뢰하려면
-          <a id="chrome-ext-install-link" href="chrome-extension/README.md" class="font-semibold underline" style="color: var(--ph-accent);">크롬 확장 프로그램</a>
-          을 설치하세요.
-          <span id="chrome-ext-install-hint" class="block mt-1 text-xs">(웹스토어 심사 중에는 개발자 모드 설치 — <a href="chrome-extension/README.md" class="underline">설치 방법</a>)</span>
-        </p>
-        <script>
-          (function () {
-            var cfg = window.PH_EXTENSION_STORE || {};
-            var url = (cfg.chromeWebStoreUrl || '').trim();
-            var link = document.getElementById('chrome-ext-install-link');
-            var hint = document.getElementById('chrome-ext-install-hint');
-            if (!link || !url) return;
-            link.href = url;
-            link.textContent = 'Chrome 웹스토어에서 설치';
-            link.setAttribute('target', '_blank');
-            link.setAttribute('rel', 'noopener noreferrer');
-            if (hint) hint.classList.add('hidden');
-          })();
-        </script>
-      </div>
-    </section>
-
-    <!-- 4단계 이용 방법 (리포트 수령 흐름) -->
-    <section id="how-it-works-section" class="ph-section">
-      <div class="ph-section-inner text-center">
-        <span class="ph-section-label">How it works</span>
-        <h2 class="ph-section-title">의뢰 후 24시간 안에 리포트</h2>
-        <p class="ph-section-desc">링크를 보내고 카카오·Google로 3초 만에 시작하면 확인이 바로 시작됩니다.</p>
-        <div class="ph-steps-grid">
-          <article class="ph-step-card">
-            <div class="ph-step-num">1</div>
-            <h3>링크·옵션 의뢰</h3>
-            <p>쇼핑몰 링크와 꼭 맞아야 하는 옵션만 보내주세요.</p>
-          </article>
-          <article class="ph-step-card">
-            <div class="ph-step-num">2</div>
-            <h3>24h 전문 검증</h3>
-            <p>가격·배송·구성품·판매처를 종합 검토합니다.</p>
-          </article>
-          <article class="ph-step-card">
-            <div class="ph-step-num">3</div>
-            <h3>리포트 수령</h3>
-            <p>구매판단 리포트와 절약 금액을 이메일로 받아보세요.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ 섹션 -->
-    <section id="faq-section" class="ph-section">
-      <div class="max-w-3xl mx-auto">
-        <div class="text-center mb-10">
-          <span class="ph-section-label">FAQ</span>
-          <h2 class="ph-section-title">자주 묻는 질문</h2>
-        </div>
-
-        <div class="ph-faq-list">
-          <div class="ph-faq-item">
-            <button type="button" onclick="toggleFAQ(this)">
-              <span>정말 무료인가요?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="ph-faq-answer hidden">
-              <p>네, 무료입니다. 카카오나 Google 계정으로 3초 만에 시작하면 결과를 카카오톡·이메일로 받고, 지난 의뢰도 다시 볼 수 있습니다.</p>
-            </div>
-          </div>
-
-          <div class="ph-faq-item">
-            <button type="button" onclick="toggleFAQ(this)">
-              <span>의뢰하신 쇼핑몰보다 비쌀 수도 있나요?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="ph-faq-answer hidden">
-              <p>가능합니다. 우리는 "최저가를 보장"하는 것이 아니라 "가격과 구매 조건을 함께 검토해 드리는" 서비스입니다. 때로는 기존 쇼핑몰이 더 저렴할 수 있으며, 그런 경우도 정직하게 알려드립니다.</p>
-            </div>
-          </div>
-
-          <div class="ph-faq-item">
-            <button type="button" onclick="toggleFAQ(this)">
-              <span>해외 직구도 포함되나요?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="ph-faq-answer hidden">
-              <p>네, 해외 직구도 포함됩니다. 관세, 배송비, 환율까지 모두 계산하여 실제 가격을 비교해드립니다.</p>
-            </div>
-          </div>
-
-          <div class="ph-faq-item">
-            <button type="button" onclick="toggleFAQ(this)">
-              <span>수수료는 언제 발생하나요?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="ph-faq-answer hidden">
-              <p>구매 전 확인 의뢰와 결과 확인은 무료입니다. 추천 구매처에서 직접 결제하실 때도 PriceHunter 수수료는 없습니다.</p>
-            </div>
-          </div>
-
-          <div class="ph-faq-item">
-            <button type="button" onclick="toggleFAQ(this)">
-              <span>셀러도 사용할 수 있나요?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="ph-faq-answer hidden">
-              <p>네, 소상공인 및 셀러분들도 사용 가능합니다. 대량 의뢰나 도매가 확인이 필요하신 경우, 의뢰 시 특별 요청사항에 기재해주시면 더 정확한 가격 정보를 제공해드립니다.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 하단 CTA 섹션 -->
-    <section id="bottom-cta-section" class="w-full py-20 px-4" style="background-color: #1F3A5F;">
-      <div class="max-w-4xl mx-auto text-center">
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700;">
-          사려는 상품,<br class="sm:hidden">
-          링크만 보내주세요
-        </h2>
-        <p class="text-lg sm:text-xl text-white/90 mb-8 max-w-2xl mx-auto" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 400;">
-          가격까지 확인하지만, 가격만 보지는 않습니다.<br class="hidden sm:block">
-          더 좋은 조건이 있는지, 지금 구매해도 괜찮은지 알려드립니다.
-        </p>
-        <div class="flex flex-col sm:flex-row gap-4 justify-center">
-          <a href="request-lite.html" class="btn-cta-primary px-8 py-4 text-lg font-bold rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 text-center text-white" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700; background: linear-gradient(135deg, #10B981 0%, #059669 100%);">
-            상품 링크 보내기
-          </a>
-          <a href="result.html?demo=1" class="btn-cta-secondary px-8 py-4 text-lg font-bold rounded-lg shadow-md hover:shadow-lg transition-all duration-300 text-center text-white" style="font-family: 'Noto Sans KR', sans-serif; font-weight: 700; background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);">
-            예시 결과 보기
-          </a>
-        </div>
-      </div>
-    </section>
+        var verdicts = [
+          {
+            badge: '다른 판매처',
+            title: '최저가가 아닙니다',
+            price: '1,089,000원',
+            was: '보고 있던 1,248,000원',
+            extra: '159,000원 차이',
+            note: '배송비를 넣은 금액입니다. 판매처 이름까지 확인한 예시입니다.'
+          },
+          {
+            badge: '여기서 사도 됩니다',
+            title: '이 가격이면 됩니다',
+            price: '1,248,000원',
+            was: '같은 옵션 중 여기가 낮습니다',
+            extra: '더 낮추지 않아도 됩니다',
+            note: '보고 있는 페이지가 맞다는 예시입니다. 배송비 포함.'
+          }
+        ];
+        function paintVerdict(index) {
+          var report = document.querySelector('.k-report');
+          if (!report) return;
+          var item = verdicts[index % verdicts.length];
+          Object.keys(item).forEach(function (key) {
+            var node = report.querySelector('[data-v="' + key + '"]');
+            if (node) node.textContent = item[key];
+          });
+        }
+        function playRequest() {
+          var url = document.querySelector('.k-app [data-slot="url"]');
+          var fills = document.querySelectorAll('.k-app [data-slot="fill"]');
+          var status = document.querySelector('.k-app-status');
+          if (url) {
+            url.textContent = '';
+            url.classList.remove('is-in');
+          }
+          fills.forEach(function (el) {
+            el.textContent = '';
+            el.classList.remove('is-in');
+          });
+          if (status) status.hidden = true;
+          setTimeout(function () {
+            if (url) {
+              url.textContent = url.getAttribute('data-text') || '';
+              url.classList.add('is-in');
+            }
+            setTimeout(function () {
+              fills.forEach(function (el) {
+                el.textContent = el.getAttribute('data-text') || '';
+                el.classList.add('is-in');
+              });
+              if (status) status.hidden = false;
+            }, 320);
+          }, 420);
+        }
+        function playReport() {
+          paintVerdict(0);
+        }
+        var started = { app: false, report: false };
+        function kick(el, key, fn) {
+          if (!el || started[key]) return;
+          started[key] = true;
+          fn();
+        }
+        function arm(visual, key, fn) {
+          if (!visual) return;
+          function go() {
+            if (visual.classList.contains('is-in')) kick(visual, key, fn);
+          }
+          go();
+          if ('MutationObserver' in window) {
+            new MutationObserver(go).observe(visual, { attributes: true, attributeFilter: ['class'] });
+          }
+        }
+        if (reduce) {
+          var urlNow = document.querySelector('.k-app [data-slot="url"]');
+          if (urlNow) urlNow.textContent = urlNow.getAttribute('data-text') || '';
+          document.querySelectorAll('.k-app [data-slot="fill"]').forEach(function (el) {
+            el.textContent = el.getAttribute('data-text') || '';
+          });
+          var statusNow = document.querySelector('.k-app-status');
+          if (statusNow) statusNow.hidden = false;
+          paintVerdict(0);
+        } else {
+          var app = document.querySelector('.k-app');
+          var report = document.querySelector('.k-report');
+          arm(app && app.closest('.k-visual'), 'app', playRequest);
+          arm(report && report.closest('.k-visual'), 'report', playReport);
+        }
+      })();
+    </script>
 
       <style>
         @keyframes fadein-up { 0% { opacity: 0; transform: translateY(40px);} 100% { opacity: 1; transform: translateY(0);} }
@@ -5853,44 +5423,35 @@
             overflow-x: hidden;
           }
           
-          /* 히어로 섹션 모바일 중앙 정렬 강화 */
-          #hero-buttons-container {
+          .ph-hook .hero-parent-container {
             display: flex !important;
             flex-direction: column !important;
-            align-items: center !important;
-            justify-content: center !important;
-            width: auto !important;
-            max-width: 320px !important;
-            margin: 0 auto !important;
+            align-items: stretch !important;
+            width: 100% !important;
+            margin: 0 !important;
             padding: 0 !important;
-            text-align: center !important;
-            box-sizing: border-box !important;
-            position: relative !important;
-            left: 0 !important;
-            right: 0 !important;
           }
-          
-          /* 부모 컨테이너 중앙 정렬 강화 */
-          .hero-parent-container {
+
+          #hero-buttons-container.ph-hook-links {
             display: flex !important;
-            justify-content: center !important;
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
             align-items: center !important;
+            justify-content: flex-start !important;
             width: 100% !important;
-            margin: 0 auto !important;
-            padding: 0 1rem !important;
-            box-sizing: border-box !important;
+            max-width: none !important;
+            margin: 0.85rem 0 0 !important;
+            padding: 0 !important;
+            text-align: left !important;
           }
-          
-          #hero-buttons-container button,
-          #hero-buttons-container a {
-            display: block !important;
-            margin: 0 auto !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            text-align: center !important;
-            box-sizing: border-box !important;
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
+
+          #hero-buttons-container.ph-hook-links a {
+            display: inline !important;
+            width: auto !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            text-align: left !important;
           }
         }
         
@@ -6271,7 +5832,7 @@
     </section>
 
       <!-- 절감왕 히어로 섹션 -->
-      <section id="savings-hero" class="w-full py-20 px-4 relative z-10 overflow-hidden" style="background-color: #F5F1E8; display: none;">
+      <section id="savings-hero" class="w-full py-20 px-4 relative z-10 overflow-hidden" style="background-color: #F5F1E8; display: none;" aria-hidden="true">
         <!-- 고급스러운 동적 배경 효과 -->
         <div class="absolute inset-0 pointer-events-none z-0">
           <!-- 미묘한 배경 효과 (Parchment 톤 유지) -->
@@ -6360,7 +5921,7 @@
       </section>
 
       <!-- 고객의 진짜 고민, 우리가 해결합니다 섹션 -->
-      <section id="customer-concerns" class="w-full py-20 px-4 relative overflow-hidden" style="background: linear-gradient(135deg, #fafafa 0%, #f4f4f5 25%, #e4e4e7 50%, #d4d4d8 75%, #a1a1aa 100%); display: none;">
+      <section id="customer-concerns" class="w-full py-20 px-4 relative overflow-hidden" style="background: linear-gradient(135deg, #fafafa 0%, #f4f4f5 25%, #e4e4e7 50%, #d4d4d8 75%, #a1a1aa 100%); display: none;" aria-hidden="true">
         <!-- 고급스러운 동적 배경 효과 -->
         <div class="absolute inset-0 pointer-events-none z-0">
           <!-- 메인 배경 레이어 -->
@@ -6382,7 +5943,7 @@
           <div class="absolute top-1/2 left-10 w-1 h-16 bg-gradient-to-b from-zinc-400 to-transparent opacity-30"></div>
         </div>
         <div class="max-w-4xl mx-auto flex flex-col items-center relative z-10">
-          <h2 id="concerns-title" class="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold text-center mb-6 md:mb-8 lg:mb-10 drop-shadow-lg animate-fadein-up px-4 transition-all duration-1000" style="background: linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">고객의 진짜 고민,<br><span style="background: linear-gradient(135deg, #dc2626 0%, #ef4444 50%, #f87171 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">우리가 해결합니다</span></h2>
+          <h2 id="concerns-title" class="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold text-center mb-6 md:mb-8 lg:mb-10 drop-shadow-lg animate-fadein-up px-4 transition-all duration-1000" style="background: linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">고객의 진짜 고민, <br><span style="background: linear-gradient(135deg, #dc2626 0%, #ef4444 50%, #f87171 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">우리가 해결합니다</span></h2>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8 w-full">
             <!-- 스토리 카드 1 -->
                           <div class="rounded-2xl shadow-2xl p-6 sm:p-8 flex flex-col items-center text-center animate-fadein-up relative overflow-hidden group" style="animation-delay:0.1s; --card-index: 0; background: linear-gradient(135deg, #ffffff 0%, #f8fafc 50%, #f1f5f9 100%); border: 1px solid rgba(148, 163, 184, 0.2);">
@@ -6458,7 +6019,7 @@
       </section>
 
       <!-- 상세 서비스 프로세스 섹션 -->
-      <section id="service-process" class="w-full py-12 sm:py-16 md:py-20 px-4 sm:px-6 relative overflow-hidden" style="background-color: #F5F1E8; display: none;">
+      <section id="service-process" class="w-full py-12 sm:py-16 md:py-20 px-4 sm:px-6 relative overflow-hidden" style="background-color: #F5F1E8; display: none;" aria-hidden="true">
         <!-- 고급스러운 동적 배경 효과 -->
         <div class="absolute inset-0 pointer-events-none z-0">
           <!-- 메인 배경 레이어 -->
@@ -9471,24 +9032,9 @@ if (mypageBtn) {
         <!-- 메인 푸터 콘텐츠 -->
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 mb-8">
           <!-- 회사 정보 -->
-          <div class="col-span-1 md:col-span-2">
-            <div class="flex items-center gap-3 mb-4">
-              <svg class="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor"/>
-                <path d="M8 8h8M8 12h8M8 16h4" stroke-linecap="round"/>
-              </svg>
-              <h3 class="text-2xl font-bold text-blue-400">PriceHunter</h3>
-            </div>
-            <p class="text-gray-300 mb-4 leading-relaxed">
-              사려는 상품 링크만 보내주세요.<br class="sm:hidden">
-              더 좋은 조건이 있는지, 지금 구매해도 괜찮은지<br class="sm:hidden">
-              가격·옵션·배송·판매처까지 확인해 알려드립니다.
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <span class="bg-blue-900/50 text-blue-300 px-3 py-1 rounded-full text-sm">#최저가검증</span>
-              <span class="bg-emerald-900/50 text-emerald-300 px-3 py-1 rounded-full text-sm">#구매조건검토</span>
-              <span class="bg-pink-900/50 text-pink-300 px-3 py-1 rounded-full text-sm">#구매판단리포트</span>
-            </div>
+            <div class="col-span-1 md:col-span-2">
+            <h3 class="k-foot-hook">보고 있는 상품, <br>최저가일까요?</h3>
+            <a class="k-btn k-btn-signal" href="#guest-trial-section">무료로 확인하기</a>
           </div>
           
           <!-- 서비스 -->
@@ -10162,6 +9708,15 @@ if (mypageBtn) {
       
     </script>
   <script src="visit-tracker.js" defer></script>
+    <link rel="stylesheet" href="styles/landing.css">
+    <link rel="stylesheet" href="styles/karma-v3.css">
+    <link rel="stylesheet" href="styles/karma-v3-bridge.css">
+    <link rel="stylesheet" href="styles/purchase-report.css">
+      <script src="scripts/karma-v3-motion.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="scripts/purchase-report.js" defer></script>
+    <script src="scripts/live-savings.js" defer></script>
   </body>
 </html>
 </html>

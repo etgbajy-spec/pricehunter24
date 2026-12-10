@@ -1,0 +1,189 @@
+/* Bridge: keep V3 look while living inside PriceHunter index shell */
+
+body.ph-karma-v3 {
+  background: #191b1b !important;
+  color: #f7f7f4;
+  font-family: "Noto Sans KR", Arial, "Malgun Gothic", sans-serif;
+}
+
+body.ph-karma-v3 .ph-site-header,
+body.ph-karma-v3 .ph-site-header.wrap.nav {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  height: 88px !important;
+  max-width: none;
+  width: min(1200px, calc(100% - 112px));
+  margin: auto;
+  padding: 0;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.ph-karma-v3 .ph-site-header.is-scrolled {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+}
+
+body.ph-karma-v3 .ph-site-header .logo,
+body.ph-karma-v3 a.logo {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  color: #f7f7f4;
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+}
+
+body.ph-karma-v3 a.logo {
+  gap: 9px !important;
+}
+
+body.ph-karma-v3 a.logo .logo-text {
+  display: inline !important;
+  white-space: nowrap !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  letter-spacing: -0.02em;
+  word-break: keep-all !important;
+}
+
+body.ph-karma-v3 #admin-hero-teo-trigger {
+  display: inline !important;
+  white-space: nowrap !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  letter-spacing: inherit;
+}
+
+/* Kill mobile-fix blockify on logo/auth text links */
+@media (max-width: 480px) {
+  body.ph-karma-v3 a.logo,
+  body.ph-karma-v3 .links > a:not(.btn),
+  body.ph-karma-v3 .ph-header-auth-btn {
+    display: inline-flex !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    text-align: left !important;
+  }
+  body.ph-karma-v3 .links {
+    text-align: right !important;
+  }
+  body.ph-karma-v3 #hero-section.k-hero,
+  body.ph-karma-v3 #hero-section.k-hero h1,
+  body.ph-karma-v3 #hero-section.k-hero p,
+  body.ph-karma-v3 .feature-copy,
+  body.ph-karma-v3 .feature-copy h3,
+  body.ph-karma-v3 .feature-copy p {
+    text-align: left !important;
+  }
+}
+
+body.ph-karma-v3 .ph-header-auth-btn {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+}
+
+body.ph-karma-v3 .ph-header-auth-btn.ph-header-auth-hidden {
+  display: none !important;
+}
+
+body.ph-karma-v3 #hero-section.k-hero {
+  display: grid !important;
+  grid-template-columns: 1fr 1.1fr !important;
+  gap: 64px !important;
+  align-items: center !important;
+  background: transparent !important;
+  color: inherit !important;
+  text-align: left !important;
+  padding: 20px 0 40px !important;
+  padding-top: 20px !important;
+  padding-bottom: 40px !important;
+  min-height: 590px !important;
+  width: min(1200px, calc(100% - 112px)) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+body.ph-karma-v3 #hero-section.k-hero h1 {
+  margin: 22px 0 !important;
+  max-width: none !important;
+  font-size: clamp(49px, 5.4vw, 78px) !important;
+  line-height: 1.11 !important;
+  letter-spacing: -0.065em !important;
+  color: #f7f7f4 !important;
+  text-align: left !important;
+}
+
+body.ph-karma-v3 #hero-section.k-hero h1 em {
+  font-style: normal;
+  color: #dafa55;
+}
+
+body.ph-karma-v3 #ph-total-savings[hidden] {
+  display: none !important;
+}
+
+body.ph-karma-v3 .replay {
+  display: none !important;
+}
+
+body.ph-karma-v3 .platforms {
+  justify-content: center;
+  gap: 28px;
+}
+
+body.ph-karma-v3 .stage {
+  padding-bottom: 34px;
+}
+
+body.ph-karma-v3 h1,
+body.ph-karma-v3 h2,
+body.ph-karma-v3 h3,
+body.ph-karma-v3 .feature p,
+body.ph-karma-v3 .intro p,
+body.ph-karma-v3 .mission h2,
+body.ph-karma-v3 .notify p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+body.ph-karma-v3 .page-progress {
+  z-index: 60;
+}
+
+/* Keep splash above V3 chrome */
+body.ph-karma-v3 #splash-screen {
+  z-index: 100;
+}
+
+@media (max-width: 767px) {
+  body.ph-karma-v3 .ph-site-header.wrap.nav {
+    width: calc(100% - 40px);
+    height: 70px;
+  }
+  body.ph-karma-v3 #hero-section.k-hero {
+    display: block !important;
+    grid-template-columns: none !important;
+    gap: 0 !important;
+    min-height: 0 !important;
+    padding: 15px 0 0 !important;
+    width: calc(100% - 40px) !important;
+  }
+  body.ph-karma-v3 #hero-section.k-hero h1 {
+    font-size: clamp(41px, 10vw, 59px) !important;
+    margin: 15px 0 18px !important;
+  }
+}
