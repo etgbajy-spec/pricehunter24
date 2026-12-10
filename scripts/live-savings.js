@@ -209,8 +209,11 @@
     if (targetValue > 0) {
       setupExpand();
       if (!played) {
-        if (reduced.matches) landSlotsInstant(targetValue);
-        else buildFlaps(0);
+        // Show the real total immediately so the section never looks empty,
+        // then replay the odometer when it enters the viewport.
+        landSlotsInstant(targetValue);
+        section.classList.add("is-ready");
+        played = false;
         observePlay();
       } else {
         landSlotsInstant(targetValue);
