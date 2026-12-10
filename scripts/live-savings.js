@@ -204,8 +204,9 @@
     if (rateEl && typeof avgRate === "number") {
       rateEl.textContent = String(Math.round(avgRate));
     }
+    section.hidden = false;
+    section.removeAttribute("hidden");
     if (targetValue > 0) {
-      section.hidden = false;
       setupExpand();
       if (!played) {
         if (reduced.matches) landSlotsInstant(targetValue);
@@ -215,8 +216,16 @@
         landSlotsInstant(targetValue);
         section.classList.add("is-settled", "is-ready");
       }
+    } else {
+      buildFlaps(0);
+      section.classList.add("is-ready");
     }
   };
+
+  // Mount visible immediately so the section never disappears before data arrives.
+  section.hidden = false;
+  section.removeAttribute("hidden");
+  buildFlaps(0);
 
   window.paintSavingsDigits = function (el, text) {
     if (!el || el.id !== "hero-gap-savings") {
