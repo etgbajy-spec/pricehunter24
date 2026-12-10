@@ -141,7 +141,9 @@ service cloud.firestore {
     }
 
     match /adminSettings/{settingId} {
-      allow read, write, delete: if isAdmin();
+      // Homepage savings-king badge is public; everything else stays admin-only.
+      allow read: if settingId == 'savingsKing' || isAdmin();
+      allow write, delete: if isAdmin();
     }
 
     match /visits/{visitId} {
